@@ -31,7 +31,8 @@
 
   function avatar(id) {
     const t = team(id);
-    if (t.club === "THH") return `<span class="av thh"><img src="assets/logo.png" alt=""></span>`;
+    const logo = (C.clubLogos || {})[t.club];
+    if (logo) return `<span class="av logo"><img src="${esc(logo)}" alt="" loading="lazy"></span>`;
     return `<span class="av" style="background:${CLUB_COLORS[t.club] || "#555"}">${esc(initials(t.club))}</span>`;
   }
 

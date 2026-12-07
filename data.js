@@ -53,6 +53,16 @@ window.CUP = {
     C: { name: "Svår grupp C", short: "Grupp C", level: "Svår" },
   },
 
+  // Klubbmärken. Lägg en bildfil i assets/clubs/ och lägg till klubben här.
+  // Klubbar utan märke visar en förkortning i klubbfärg.
+  clubLogos: {
+    "THH": "assets/logo.png",
+    "Väsby Hockey": "assets/clubs/vasby.svg",
+    "Djurgårdens IF lag 16": "assets/clubs/dif.svg",
+    "Haninge Anchors": "assets/clubs/haninge.svg",
+    "Vallentuna Hockey": "assets/clubs/vallentuna.svg",
+  },
+
   // id: { club, team, group }
   teams: {
     "vasby1":      { club: "Väsby Hockey",          team: "Lag 1", group: "A" },
