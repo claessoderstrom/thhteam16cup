@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 210">
-  <!-- Förenklad återgivning av Järna SK:s sköld -->
-  <path d="M18 18 Q100 -2 182 18 L188 30 Q178 70 182 110 Q186 165 100 205 Q14 165 18 110 Q22 70 12 30 Z" fill="#a3161d"/>
-  <path d="M28 30 Q100 12 172 30 Q164 70 168 110 Q170 155 100 190 Q30 155 32 110 Q36 70 28 30 Z" fill="none" stroke="#fff" stroke-width="5"/>
-  <text x="100" y="124" text-anchor="middle" textLength="116" lengthAdjust="spacingAndGlyphs" font-family="Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="64" fill="#fff">JSK</text>
-</svg>

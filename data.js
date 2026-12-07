@@ -63,7 +63,7 @@ window.CUP = {
     "Vallentuna Hockey": "assets/clubs/vallentuna.svg",
     "Viggbyholm": "assets/clubs/viggbyholm.svg",
     "FOC Farsta": "assets/clubs/foc.png",
-    "Järna SK": "assets/clubs/jarna.svg",
+    "Järna SK": "assets/clubs/jarna.png",
   },
 
   // id: { club, team, group }
