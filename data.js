@@ -61,6 +61,8 @@ window.CUP = {
     "Djurgårdens IF lag 16": "assets/clubs/dif.svg",
     "Haninge Anchors": "assets/clubs/haninge.svg",
     "Vallentuna Hockey": "assets/clubs/vallentuna.svg",
+    "Viggbyholm": "assets/clubs/viggbyholm.svg",
+    "FOC Farsta": "assets/clubs/foc.png",
   },
 
   // id: { club, team, group }
