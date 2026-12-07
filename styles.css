@@ -241,6 +241,14 @@ h2.section-title::after {
 .star.on svg { fill: currentColor; }
 
 .group-card { padding: 16px; }
+.club-card { padding: 16px; }
+.club-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.club-head h3 { font-size: 17px; }
+.av.big { width: 64px; height: 64px; border-radius: 16px; font-size: 18px; }
+.av.big.logo { padding: 5px; }
+.club-count { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.club-count b { color: var(--red); font-size: 18px; }
+@media (prefers-color-scheme: dark) { .club-count b { color: #ff5a6e; } }
 .group-card h3 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 17px; }
 
 /* ---------- team page ---------- */

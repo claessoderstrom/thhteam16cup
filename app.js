@@ -189,7 +189,7 @@
       </section>
       ${nowNext}
       <section>
-        <h2 class="section-title">${favs.length ? "Mina lag" : "Följ ditt lag"}${favs.length ? `<small><a href="#lag">Ändra</a></small>` : ""}</h2>
+        <h2 class="section-title">${favs.length ? "Mina lag" : "Följ ditt lag"}${favs.length ? `<small><a href="#klubbar">Ändra</a></small>` : ""}</h2>
         <div class="grid ${favs.length > 1 ? "grid-2" : ""}">${favBlock}</div>
       </section>
       <section class="stats">
@@ -271,20 +271,35 @@
     }
   }
 
-  function teamListHTML(group) {
-    return Object.keys(C.teams).filter((id) => team(id).group === group).map((id) =>
-      `<div class="team-item">${avatar(id)}<a class="name" href="#lag/${id}" style="text-decoration:none">${esc(team(id).club)}<small>${esc(team(id).team)} · ${gamesFor(id).length} matcher</small></a>
-        <button class="star ${isFav(id) ? "on" : ""}" data-fav="${id}" aria-label="Följ ${esc(teamName(id))}" aria-pressed="${isFav(id)}">${ICON.star}</button></div>`).join("");
-  }
-
   function bindStars() {
     app.querySelectorAll("[data-fav]").forEach((b) => b.addEventListener("click", (ev) => { ev.preventDefault(); toggleFav(b.dataset.fav); render(); }));
   }
 
-  function viewTeams() {
-    app.innerHTML = `<h2 class="section-title">Lag <small>Tryck ★ för att följa ett lag</small></h2>
-      <div class="grid grid-3">${Object.keys(C.groups).map((g) =>
-        `<div class="card group-card"><h3>${esc(C.groups[g].name)} <span class="tag ${g}">${g}</span></h3><div class="team-list">${teamListHTML(g)}</div></div>`).join("")}</div>`;
+  function clubList() {
+    const clubs = {};
+    for (const id of Object.keys(C.teams)) (clubs[team(id).club] = clubs[team(id).club] || []).push(id);
+    return Object.keys(clubs)
+      .sort((x, y) => (x === "THH" ? -1 : y === "THH" ? 1 : x.localeCompare(y, "sv")))
+      .map((club) => ({ club, ids: clubs[club].sort((x, y) => team(x).team.localeCompare(team(y).team, "sv")) }));
+  }
+
+  function viewClubs() {
+    const list = clubList();
+    app.innerHTML = `<h2 class="section-title">Klubbar <small>${list.length} klubbar · ${Object.keys(C.teams).length} lag</small></h2>
+      <p class="muted" style="margin:-6px 0 14px;font-size:14px">Tryck på ett lag för att se dess matcher, eller på ★ för att följa laget.</p>
+      <div class="grid grid-3 clubs">${list.map(({ club, ids }) => {
+        const n = ids.length;
+        const games = ids.reduce((s, id) => s + gamesFor(id).length, 0);
+        return `<div class="card club-card">
+          <div class="club-head">${avatar(ids[0]).replace('class="av', 'class="av big')}
+            <div><h3>${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</h3>
+            <div class="club-count"><b>${n}</b> lag · ${games} matcher</div></div></div>
+          <div class="team-list">${ids.map((id) => `<div class="team-item">
+            <a class="name" href="#lag/${id}" style="text-decoration:none">${esc(team(id).team)}<small>${gamesFor(id).length} matcher</small></a>
+            <span class="tag ${team(id).group}">${esc(C.groups[team(id).group].short)}</span>
+            <button class="star ${isFav(id) ? "on" : ""}" data-fav="${id}" aria-label="Följ ${esc(teamName(id))}" aria-pressed="${isFav(id)}">${ICON.star}</button></div>`).join("")}</div>
+        </div>`;
+      }).join("")}</div>`;
     bindStars();
   }
 
@@ -300,7 +315,7 @@
   }
 
   function viewTeam(id) {
-    if (!team(id)) return viewTeams();
+    if (!team(id)) return viewClubs();
     const t = team(id);
     const st = dayStatus();
     const games = gamesFor(id);
@@ -318,7 +333,7 @@
     const opponents = [...new Set(games.map((g) => (g.home === id ? g.away : g.home)))];
 
     app.innerHTML = `<div class="stack">
-      <a href="#lag" class="btn ghost no-print" style="padding:8px 14px">${ICON.back} Alla lag</a>
+      <a href="#klubbar" class="btn ghost no-print" style="padding:8px 14px">${ICON.back} Alla klubbar</a>
       <section class="card team-hero">
         ${avatar(id)}
         <div style="flex:1;min-width:200px"><h2>${esc(t.club)}</h2><div class="muted">${esc(t.team)} · ${esc(C.groups[t.group].name)}</div></div>
@@ -406,10 +421,11 @@
   function render() {
     const hash = location.hash.replace(/^#/, "") || "hem";
     const [view, arg] = hash.split("/");
-    document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
+    const navView = view === "lag" ? "klubbar" : view;
+    document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === navView));
     if (view === "schema") viewSchedule();
     else if (view === "lag" && arg) viewTeam(arg);
-    else if (view === "lag") viewTeams();
+    else if (view === "klubbar" || view === "lag") viewClubs();
     else if (view === "grupper") viewGroups();
     else if (view === "info") viewInfo();
     else viewHome();
