@@ -15,3 +15,7 @@ All data (lag, grupper, schema, länk till infosidan) finns i `data.js`.
 
 ## Testa "live-läget"
 Lägg till `?now=2027-01-09T10:05` i adressen för att se hur appen ser ut under cupdagen.
+
+## Ny version
+När du ändrar filer: höj versionsnumret `?v=` i `index.html` och `CACHE` i `sw.js`,
+så hämtar alla telefoner den nya versionen direkt.
