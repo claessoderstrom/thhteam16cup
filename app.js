@@ -1,0 +1,387 @@
+(function () {
+  "use strict";
+
+  const C = window.CUP;
+  const app = document.getElementById("app");
+  const FAV_KEY = "thhcup.favs";
+  const state = { filter: "all" };
+
+  document.getElementById("foot-info").href = C.infoUrl;
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const team = (id) => C.teams[id];
+  const teamName = (id) => `${team(id).club} ${team(id).team.replace("Lag ", "")}`;
+
+  const CLUB_COLORS = {
+    "Väsby Hockey": "#e2a400",
+    "Djurgårdens IF lag 16": "#1c3f8f",
+    "Haninge Anchors": "#0e6e84",
+    "Vallentuna Hockey": "#0b7a3e",
+    "Järna SK": "#6c2a8c",
+    "FOC Farsta": "#d4561c",
+    "Viggbyholm": "#2b2b2b",
+  };
+  const CLUB_ABBR = {
+    "Väsby Hockey": "VÄS", "Djurgårdens IF lag 16": "DIF", "Haninge Anchors": "HAN", "Vallentuna Hockey": "VAL",
+    "Järna SK": "JSK", "FOC Farsta": "FOC", "Viggbyholm": "VIG",
+  };
+  const initials = (club) => CLUB_ABBR[club] || club.slice(0, 3).toUpperCase();
+
+  function avatar(id) {
+    const t = team(id);
+    if (t.club === "THH") return `<span class="av thh"><img src="assets/logo.png" alt=""></span>`;
+    return `<span class="av" style="background:${CLUB_COLORS[t.club] || "#555"}">${esc(initials(t.club))}</span>`;
+  }
+
+  const getFavs = () => { try { return JSON.parse(localStorage.getItem(FAV_KEY)) || []; } catch (e) { return []; } };
+  const setFavs = (f) => { try { localStorage.setItem(FAV_KEY, JSON.stringify(f)); } catch (e) {} };
+  const isFav = (id) => getFavs().includes(id);
+  function toggleFav(id) {
+    const f = getFavs();
+    setFavs(f.includes(id) ? f.filter((x) => x !== id) : f.concat(id));
+  }
+
+  // "Now" can be overridden for testing: ?now=2027-01-09T10:05
+  function now() {
+    const p = new URLSearchParams(location.search).get("now");
+    const d = p ? new Date(p) : new Date();
+    return isNaN(d) ? new Date() : d;
+  }
+  const cupStart = () => new Date(`${C.date}T${C.schedule[0].start}:00`);
+  function dayStatus() {
+    const n = now();
+    const d = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+    if (d < C.date) return { phase: "before", min: -1 };
+    if (d > C.date) return { phase: "after", min: 99999 };
+    const min = n.getHours() * 60 + n.getMinutes();
+    const last = C.schedule[C.schedule.length - 1];
+    if (min > toMin(last.end)) return { phase: "after", min };
+    return { phase: min < toMin(C.schedule[0].start) ? "morning" : "live", min };
+  }
+  const evEnd = (e) => toMin(e.end || e.start);
+  const slotState = (e, min) => (min >= toMin(e.start) && min < evEnd(e) ? "now" : min >= evEnd(e) ? "past" : "");
+
+  const rounds = C.schedule.filter((e) => e.type === "round");
+  const allGames = rounds.flatMap((r) => r.games.map((g) => ({ round: r, plan: g[0], group: g[1], home: g[2], away: g[3] })));
+
+  function gamesFor(id) {
+    return allGames.filter((g) => g.home === id || g.away === id);
+  }
+  function lunchFor(id) {
+    for (const e of C.schedule) if (e.type === "lunch") for (const [t, back] of e.teams) if (t === id) return { start: e.start, back };
+    return null;
+  }
+
+  // ---------- icons ----------
+  const ICON = {
+    ice: `<svg viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>`,
+    food: `<svg viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 6v3h3v9"/></svg>`,
+    star: `<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>`,
+    cal: `<svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 12v4M10 14h4"/></svg>`,
+    ext: `<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>`,
+    back: `<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>`,
+    print: `<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>`,
+  };
+
+  // ---------- components ----------
+  function teamRow(id, opts = {}) {
+    const t = team(id);
+    const mine = isFav(id) ? " mine" : "";
+    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}${opts.sub !== false ? `<small>${esc(t.team)}</small>` : ""}</span></a>`;
+  }
+
+  function gameCard(g) {
+    const mine = isFav(g.home) || isFav(g.away) ? " mine" : "";
+    return `<div class="game${mine}">
+      <div class="game-top"><span>Plan ${g.plan}</span><span class="tag ${g.group}">${esc(C.groups[g.group].short)}</span></div>
+      <div class="vs">${teamRow(g.home)}${teamRow(g.away)}</div>
+    </div>`;
+  }
+
+  function roundCard(r, extra = "") {
+    const len = r.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
+    return `<div class="card round">
+      <div class="round-head"><span>Omgång ${r.no} · ${len}</span>${extra}</div>
+      <div class="games">${r.games.map((g) => gameCard({ round: r, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div>
+    </div>`;
+  }
+
+  function lunchEvent(e, filterFn) {
+    const teams = e.teams.filter(([t]) => filterFn(t));
+    if (!teams.length) return "";
+    return `<div class="event lunch">${ICON.food}<div><b>Lunch</b>
+      <div class="lunch-list">${teams.map(([t, back]) => `<a href="#lag/${t}">${esc(teamName(t))}</a> <span class="muted">(tillbaka ${back})</span>`).join(" · ")}</div></div></div>`;
+  }
+
+  // ---------- views ----------
+  function viewHome() {
+    const st = dayStatus();
+    const favs = getFavs();
+    let top = "";
+
+    if (st.phase === "before" || st.phase === "morning") {
+      top = `<div class="countdown" id="countdown" aria-live="polite"></div>`;
+    } else if (st.phase === "after") {
+      top = `<p><strong>Tack för en fantastisk cup!</strong> Vi ses nästa år 🏒</p>`;
+    }
+
+    let nowNext = "";
+    if (st.phase === "live" || st.phase === "morning") {
+      const cur = C.schedule.find((e) => slotState(e, st.min) === "now");
+      const next = rounds.find((r) => toMin(r.start) > st.min);
+      nowNext = `<section class="grid grid-2 nownext">
+        <div class="card"><h3>${cur ? '<span class="live">Pågår</span>' : "Just nu"}</h3>${
+          !cur ? `<p class="muted">Ingen match just nu.</p>` :
+          cur.type === "round" ? roundCard(cur, `<span>${cur.start}–${cur.end}</span>`) :
+          `<div class="event resurface">${ICON.ice} Spolning ${cur.start}–${cur.end}</div>`}
+        </div>
+        <div class="card"><h3>Nästa</h3>${next ? roundCard(next, `<span>${next.start}–${next.end}</span>`) : `<p class="muted">Inga fler matcher idag.</p>`}</div>
+      </section>`;
+    }
+
+    const favBlock = favs.length
+      ? favs.map((id) => {
+          const nextG = gamesFor(id).find((g) => evEnd(g.round) > st.min);
+          return `<a class="card team-item" href="#lag/${id}" style="padding:14px">${avatar(id)}<span class="name">${esc(teamName(id))}
+            <small>${nextG ? `Nästa match ${nextG.round.start} · Plan ${nextG.plan} mot ${esc(teamName(nextG.home === id ? nextG.away : nextG.home))}` : "Alla matcher spelade"}</small></span>
+            <span class="tag ${team(id).group}">${C.groups[team(id).group].short}</span></a>`;
+        }).join("")
+      : `<div class="card" style="padding:16px">
+          <label for="pick" style="font-weight:700;display:block;margin-bottom:8px">Välj ditt lag</label>
+          <select id="pick" class="select"><option value="">— Välj lag —</option>${
+            Object.keys(C.groups).map((g) => `<optgroup label="${esc(C.groups[g].name)}">${
+              Object.keys(C.teams).filter((id) => team(id).group === g).map((id) => `<option value="${id}">${esc(teamName(id))}</option>`).join("")
+            }</optgroup>`).join("")}</select>
+          <p class="muted" style="margin:8px 0 0;font-size:13.5px">Ditt lag sparas på den här enheten och markeras i schemat.</p>
+        </div>`;
+
+    app.innerHTML = `<div class="stack">
+      <section class="hero">
+        <img class="hero-logo" src="assets/logo.png" alt="Tyresö Hanviken Hockey">
+        <div>
+          <div class="date">Lördag 9 januari 2027</div>
+          <h1>${esc(C.name)}</h1>
+          <p>16 lag · 3 grupper · 2 planer · första nedsläpp kl ${C.schedule[0].start}</p>
+          ${top}
+        </div>
+      </section>
+      ${nowNext}
+      <section>
+        <h2 class="section-title">${favs.length ? "Mina lag" : "Följ ditt lag"}${favs.length ? `<small><a href="#lag">Ändra</a></small>` : ""}</h2>
+        <div class="grid ${favs.length > 1 ? "grid-2" : ""}">${favBlock}</div>
+      </section>
+      <section class="stats">
+        <div class="card stat"><b>16</b><span>lag</span></div>
+        <div class="card stat"><b>${allGames.length}</b><span>matcher</span></div>
+        <div class="card stat"><b>${rounds.length}</b><span>omgångar</span></div>
+        <div class="card stat"><b>2</b><span>planer</span></div>
+      </section>
+      <section class="grid grid-2">
+        <a class="card cta" href="#schema" style="text-decoration:none"><div><h3>Spelschema</h3><p class="muted" style="margin:4px 0 0">Alla matcher, spolningar och luncher</p></div><span class="btn">Visa schema</span></a>
+        <a class="card cta" href="${esc(C.infoUrl)}" target="_blank" rel="noopener" style="text-decoration:none"><div><h3>Information om cupen</h3><p class="muted" style="margin:4px 0 0">Hitta hit, regler, café och mer</p></div><span class="btn gold">Öppna ${ICON.ext}</span></a>
+      </section>
+    </div>`;
+
+    const pick = document.getElementById("pick");
+    if (pick) pick.addEventListener("change", () => { if (pick.value) { toggleFav(pick.value); render(); } });
+    tickCountdown();
+  }
+
+  function tickCountdown() {
+    const el = document.getElementById("countdown");
+    if (!el) return;
+    let diff = Math.max(0, cupStart() - now());
+    const d = Math.floor(diff / 864e5); diff -= d * 864e5;
+    const h = Math.floor(diff / 36e5); diff -= h * 36e5;
+    const m = Math.floor(diff / 6e4); diff -= m * 6e4;
+    const s = Math.floor(diff / 1e3);
+    const box = (v, l) => `<div><b>${String(v).padStart(2, "0")}</b><span>${l}</span></div>`;
+    el.innerHTML = box(d, "dagar") + box(h, "tim") + box(m, "min") + box(s, "sek");
+  }
+
+  function viewSchedule() {
+    const st = dayStatus();
+    const favs = getFavs();
+    const f = state.filter;
+    const teamMatch = (t) => f === "all" || (f === "mine" ? favs.includes(t) : team(t).group === f);
+    const gameMatch = (g) => teamMatch(g[2]) || teamMatch(g[3]);
+
+    const chips = [["all", "Alla"]]
+      .concat(favs.length ? [["mine", "★ Mina lag"]] : [])
+      .concat(Object.keys(C.groups).map((g) => [g, C.groups[g].name]));
+
+    let html = "";
+    let shown = 0;
+    for (const e of C.schedule) {
+      const s = st.phase === "live" ? slotState(e, st.min) : st.phase === "after" ? "past" : "";
+      if (e.type === "round") {
+        const games = e.games.filter(gameMatch);
+        if (!games.length) continue;
+        shown++;
+        const len = e.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
+        html += `<div class="slot ${s}" id="r${e.no}"><div class="slot-time"><b>${e.start}</b><small>${e.end}</small></div>
+          <div class="card round"><div class="round-head"><span>Omgång ${e.no} · ${len}</span>${s === "now" ? '<span class="live">Pågår</span>' : ""}</div>
+          <div class="games">${games.map((g) => gameCard({ round: e, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div></div></div>`;
+      } else if (e.type === "resurface") {
+        if (f !== "all") continue;
+        html += `<div class="slot ${s}"><div class="slot-time"><b>${e.start}</b></div><div class="event resurface">${ICON.ice} Spolning · 15 min</div></div>`;
+      } else if (e.type === "lunch") {
+        const l = lunchEvent(e, teamMatch);
+        if (l) html += `<div class="slot ${s === "now" ? "" : s}"><div class="slot-time"><b>${e.start}</b></div>${l}</div>`;
+      }
+    }
+
+    app.innerHTML = `<h2 class="section-title">Spelschema <small>${shown} omgångar</small></h2>
+      <div class="chips no-print" role="toolbar" aria-label="Filtrera">${chips.map(([k, l]) =>
+        `<button class="chip" data-filter="${k}" aria-pressed="${f === k}">${C.groups[k] ? `<span class="dot ${k}"></span>` : ""}${esc(l)}</button>`).join("")}</div>
+      <p class="muted" style="margin:0 0 14px;font-size:14px">${C.rules.join(" · ")}</p>
+      <div class="timeline">${html || `<div class="card empty">Inga matcher matchar filtret.</div>`}</div>
+      <p class="no-print" style="text-align:center"><button class="btn ghost" onclick="window.print()">${ICON.print} Skriv ut</button></p>`;
+
+    app.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { state.filter = b.dataset.filter; viewSchedule(); }));
+
+    if (st.phase === "live" && !viewSchedule.scrolled) {
+      viewSchedule.scrolled = true;
+      const cur = app.querySelector(".slot.now") || app.querySelector(".slot:not(.past)");
+      if (cur) cur.scrollIntoView({ block: "start" });
+    }
+  }
+
+  function teamListHTML(group) {
+    return Object.keys(C.teams).filter((id) => team(id).group === group).map((id) =>
+      `<div class="team-item">${avatar(id)}<a class="name" href="#lag/${id}" style="text-decoration:none">${esc(team(id).club)}<small>${esc(team(id).team)} · ${gamesFor(id).length} matcher</small></a>
+        <button class="star ${isFav(id) ? "on" : ""}" data-fav="${id}" aria-label="Följ ${esc(teamName(id))}" aria-pressed="${isFav(id)}">${ICON.star}</button></div>`).join("");
+  }
+
+  function bindStars() {
+    app.querySelectorAll("[data-fav]").forEach((b) => b.addEventListener("click", (ev) => { ev.preventDefault(); toggleFav(b.dataset.fav); render(); }));
+  }
+
+  function viewTeams() {
+    app.innerHTML = `<h2 class="section-title">Lag <small>Tryck ★ för att följa ett lag</small></h2>
+      <div class="grid grid-3">${Object.keys(C.groups).map((g) =>
+        `<div class="card group-card"><h3>${esc(C.groups[g].name)} <span class="tag ${g}">${g}</span></h3><div class="team-list">${teamListHTML(g)}</div></div>`).join("")}</div>`;
+    bindStars();
+  }
+
+  function viewGroups() {
+    app.innerHTML = `<h2 class="section-title">Gruppindelning</h2>
+      <div class="grid grid-3">${Object.keys(C.groups).map((g) => {
+        const ids = Object.keys(C.teams).filter((id) => team(id).group === g);
+        const n = allGames.filter((x) => x.group === g).length;
+        return `<div class="card group-card"><h3>${esc(C.groups[g].name)} <span class="tag ${g}">${g}</span></h3>
+          <p class="muted" style="margin:-4px 0 12px;font-size:13.5px">${ids.length} lag · ${n} matcher · ${g === "C" ? "2 × 12 min" : "2 × 8 min"} · alla möter alla</p>
+          <div class="team-list">${ids.map((id) => `<div class="team-item">${teamRow(id)}</div>`).join("")}</div></div>`;
+      }).join("")}</div>`;
+  }
+
+  function viewTeam(id) {
+    if (!team(id)) return viewTeams();
+    const t = team(id);
+    const st = dayStatus();
+    const games = gamesFor(id);
+    const lunch = lunchFor(id);
+    const nextG = st.phase === "live" || st.phase === "morning" ? games.find((g) => evEnd(g.round) > st.min) : null;
+
+    const items = games.map((g) => ({ at: toMin(g.round.start), html:
+      `<div class="card match${g === nextG ? " next" : ""}"><div class="when"><b>${g.round.start}</b><small>${g.round.end}</small></div>
+        <div><div class="meta">Omgång ${g.round.no} · Plan ${g.plan}${g === nextG ? ' · <span class="live">Nästa</span>' : ""}</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="muted" style="font-size:13px">mot</span>${teamRow(g.home === id ? g.away : g.home)}</div></div></div>` }));
+    if (lunch) items.push({ at: toMin(lunch.start) + 0.5, html:
+      `<div class="event lunch">${ICON.food}<div><b>Lunch ${lunch.start}</b><div class="lunch-list">Tillbaka i hallen ${lunch.back}</div></div></div>` });
+    items.sort((a, b) => a.at - b.at);
+
+    const opponents = [...new Set(games.map((g) => (g.home === id ? g.away : g.home)))];
+
+    app.innerHTML = `<div class="stack">
+      <a href="#lag" class="btn ghost no-print" style="padding:8px 14px">${ICON.back} Alla lag</a>
+      <section class="card team-hero">
+        ${avatar(id)}
+        <div style="flex:1;min-width:200px"><h2>${esc(t.club)}</h2><div class="muted">${esc(t.team)} · ${esc(C.groups[t.group].name)}</div></div>
+        <div class="actions">
+          <button class="btn ${isFav(id) ? "gold" : ""}" data-fav="${id}">${ICON.star} ${isFav(id) ? "Följer" : "Följ laget"}</button>
+          <button class="btn ghost" id="ics">${ICON.cal} Lägg till i kalendern</button>
+        </div>
+      </section>
+      <section><h2 class="section-title">Matcher <small>${games.length} st · ${t.group === "C" ? "2 × 12 min" : "2 × 8 min"}</small></h2>
+        <div class="grid">${items.map((i) => i.html).join("")}</div></section>
+      <section><h2 class="section-title">Motståndare</h2>
+        <div class="grid grid-3">${opponents.map((o) => `<div class="team-item">${teamRow(o)}</div>`).join("")}</div></section>
+    </div>`;
+    bindStars();
+    document.getElementById("ics").addEventListener("click", () => downloadICS(id));
+  }
+
+  function viewInfo() {
+    app.innerHTML = `<div class="stack">
+      <h2 class="section-title">Information</h2>
+      <a class="card cta" href="${esc(C.infoUrl)}" target="_blank" rel="noopener" style="text-decoration:none">
+        <div><h3>All info om cupen</h3><p class="muted" style="margin:4px 0 0">Vägbeskrivning, parkering, café, omklädningsrum och kontaktpersoner finns samlat på cupens infosida.</p></div>
+        <span class="btn gold">Öppna infosidan ${ICON.ext}</span></a>
+      <div class="grid grid-2">
+        <div class="card info-card"><h3>Speltider</h3><ul>${C.rules.map((r) => `<li>${esc(r)}</li>`).join("")}
+          <li>Första match kl ${C.schedule[0].start}, sista match slutar kl ${rounds[rounds.length - 1].end}</li></ul></div>
+        <div class="card info-card"><h3>Format</h3><ul>
+          <li>Tre grupper: Lätt/Medel A, Lätt/Medel B och Svår C</li>
+          <li>Alla möter alla i sin grupp</li>
+          <li>Två matcher spelas samtidigt – Plan 1 och Plan 2</li>
+          <li>Varje lag har en lunchpaus – se respektive lags sida</li></ul></div>
+        <div class="card info-card"><h3>Tips</h3><ul>
+          <li>Följ ditt lag med ★ så markeras era matcher i schemat</li>
+          <li>Lägg till lagets matcher i mobilens kalender från lagets sida</li>
+          <li>Spara appen på hemskärmen: <em>Dela → Lägg till på hemskärmen</em></li></ul></div>
+        <div class="card info-card"><h3>Arrangör</h3>
+          <p style="margin:0">Tyresö Hanviken Hockey, Team 16. Varmt välkomna till en härlig hockeydag! 🏒</p></div>
+      </div>
+    </div>`;
+  }
+
+  // ---------- calendar export ----------
+  function downloadICS(id) {
+    const ymd = C.date.replace(/-/g, "");
+    const hm = (t) => t.replace(":", "") + "00";
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//THH Team 16 Cup//SV", "CALSCALE:GREGORIAN"];
+    const add = (uid, start, end, summary, desc) => lines.push("BEGIN:VEVENT", `UID:${uid}@thhteam16cup`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "")}`,
+      `DTSTART:${ymd}T${hm(start)}`, `DTEND:${ymd}T${hm(end)}`, `SUMMARY:${summary}`, `DESCRIPTION:${desc}`, "END:VEVENT");
+    for (const g of gamesFor(id)) {
+      const opp = g.home === id ? g.away : g.home;
+      add(`${id}-r${g.round.no}`, g.round.start, g.round.end, `🏒 ${teamName(id)} – ${teamName(opp)}`, `${C.name} · Omgång ${g.round.no} · Plan ${g.plan}`);
+    }
+    const l = lunchFor(id);
+    if (l) add(`${id}-lunch`, l.start, l.back, `🍽 Lunch – ${teamName(id)}`, `${C.name} · Tillbaka ${l.back}`);
+    lines.push("END:VCALENDAR");
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `thh-cup-${id}.ics`;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  // ---------- router ----------
+  function render() {
+    const hash = location.hash.replace(/^#/, "") || "hem";
+    const [view, arg] = hash.split("/");
+    document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
+    if (view === "schema") viewSchedule();
+    else if (view === "lag" && arg) viewTeam(arg);
+    else if (view === "lag") viewTeams();
+    else if (view === "grupper") viewGroups();
+    else if (view === "info") viewInfo();
+    else viewHome();
+  }
+
+  let lastHash = null;
+  window.addEventListener("hashchange", () => { render(); if (location.hash !== lastHash) window.scrollTo(0, 0); lastHash = location.hash; viewSchedule.scrolled = false; });
+  render();
+
+  setInterval(tickCountdown, 1000);
+  // Refresh live highlighting every minute on cup day
+  setInterval(() => { if (dayStatus().phase === "live" && !document.querySelector("select:focus")) render(); }, 60000);
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+})();
