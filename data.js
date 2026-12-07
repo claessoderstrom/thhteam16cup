@@ -5,6 +5,42 @@ window.CUP = {
   name: "THH Team 16 Cup",
   date: "2027-01-09", // lördag 9 januari 2027
   infoUrl: "https://sway.cloud.microsoft/jJUwZgTWDhZBV3FE?ref=Link",
+  venue: {
+    name: "Fontanahallen",
+    address: "Skolvägen 33, 135 55 Tyresö",
+    appleMaps: "https://maps.apple.com/?address=Skolv%C3%A4gen%2033,%20135%2055%20Tyres%C3%B6,%20Sweden&ll=59.225483,18.219935&q=Skolv%C3%A4gen%2033",
+    googleMaps: "https://maps.app.goo.gl/8gCnpkyDYPBjbGdE6",
+    parking: "Parkering finns och är gratis, dock finns det begränsat med platser så tänk på hur ni parkerar så att alla får plats. ❤️",
+  },
+  contact: {
+    name: "Frida Östhem",
+    role: "Lagledare",
+    phone: "073 555 88 60",
+    phoneHref: "tel:+46735558860",
+    email: "thhteam16@hanvikenssk.se",
+  },
+  matchInfo: [
+    "Ishockeyförbundets riktlinjer för U11, barn födda 2016. (Undantag kan ges, kontakta oss.)",
+    "Två nivåer: svår och medel/lätt.",
+    "Matchtröjor: ta med både hemma- och bortatröjor.",
+  ],
+  food: [
+    "Lunch och mellanmål ingår till spelare och ledare.",
+    "Kafeteria finns i ishallen med försäljning av mat, dryck och annat tilltugg.",
+  ],
+  fee: {
+    lines: [
+      "Lag 1: 2 500 kr/lag + 200 kr/spelare",
+      "Lag 2: 2 000 kr/lag + 200 kr/spelare",
+      "I avgiften ingår 8 spelare (inkl. målvakt) + 2 ledare, samt lunch till spelare och ledare.",
+      "Fler ledare per lag: 200 kr/ledare.",
+    ],
+    payment: "Betalning till THH16:s konto i Swedbank – clearing 8327-9, kontonummer 764 950 756-8. Det går också bra att swisha.",
+    terms: [
+      "Anmälan är bindande och blir giltig först när betalningen har kommit in.",
+      "Avanmälan sker skriftligen via e-post eller, helst, via telefon till Frida Östhem.",
+    ],
+  },
   rules: [
     "Lätt/Medel: 2 × 8 min",
     "Svår: 2 × 12 min",

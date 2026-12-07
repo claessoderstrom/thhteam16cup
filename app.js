@@ -82,6 +82,12 @@
     cal: `<svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 12v4M10 14h4"/></svg>`,
     ext: `<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>`,
     back: `<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>`,
+    pin: `<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`,
+    phone: `<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>`,
+    mail: `<svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>`,
+    car: `<svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3h-3v-2M6 19H3M7.5 13.5h.01M16.5 13.5h.01"/></svg>`,
+    shirt: `<svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c0 2-2 3-4 3S8 5 8 3z"/></svg>`,
+    coin: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></svg>`,
     print: `<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>`,
   };
 
@@ -102,7 +108,7 @@
 
   function roundCard(r, extra = "") {
     const len = r.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
-    return `<div class="card round">
+    return `<div class="card round ${r.games[0][1]}">
       <div class="round-head"><span>Omgång ${r.no} · ${len}</span>${extra}</div>
       <div class="games">${r.games.map((g) => gameCard({ round: r, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div>
     </div>`;
@@ -159,11 +165,24 @@
 
     app.innerHTML = `<div class="stack">
       <section class="hero">
-        <img class="hero-logo" src="assets/logo.png" alt="Tyresö Hanviken Hockey">
+        <svg class="sticks l" viewBox="0 0 200 200" aria-hidden="true"><path d="M40 10 L120 150 Q128 166 146 166 L190 166"/><path d="M160 10 L80 150 Q72 166 54 166 L10 166"/></svg>
+        <svg class="sticks r" viewBox="0 0 200 200" aria-hidden="true"><path d="M40 10 L120 150 Q128 166 146 166 L190 166"/><path d="M160 10 L80 150 Q72 166 54 166 L10 166"/></svg>
+        <div class="hero-ice" aria-hidden="true"><div>
+          <svg viewBox="0 0 1000 120" preserveAspectRatio="none">
+            <rect x="0" y="0" width="1000" height="120" fill="none"/>
+            <rect x="330" y="0" width="12" height="120" fill="#1f5fbf" opacity=".75"/>
+            <rect x="658" y="0" width="12" height="120" fill="#1f5fbf" opacity=".75"/>
+            <rect x="495" y="0" width="10" height="120" fill="#c8102e" opacity=".8"/>
+            <ellipse cx="500" cy="70" rx="90" ry="44" fill="none" stroke="#1f5fbf" stroke-width="3" opacity=".7"/>
+            <circle cx="500" cy="70" r="7" fill="#1f5fbf" opacity=".8"/>
+            <circle cx="200" cy="80" r="6" fill="#c8102e" opacity=".7"/>
+            <circle cx="800" cy="80" r="6" fill="#c8102e" opacity=".7"/>
+          </svg></div></div>
+        <div class="hero-logo"><img src="assets/logo.png" alt="Tyresö Hanviken Hockey"></div>
         <div>
           <div class="date">Lördag 9 januari 2027</div>
-          <h1>${esc(C.name)}</h1>
-          <p>16 lag · 3 grupper · 2 planer · första nedsläpp kl ${C.schedule[0].start}</p>
+          <h1>THH Team 16 <em>Cup</em></h1>
+          <p>${esc(C.venue.name)}, Tyresö · första nedsläpp kl ${C.schedule[0].start}</p>
           ${top}
         </div>
       </section>
@@ -180,8 +199,10 @@
       </section>
       <section class="grid grid-2">
         <a class="card cta" href="#schema" style="text-decoration:none"><div><h3>Spelschema</h3><p class="muted" style="margin:4px 0 0">Alla matcher, spolningar och luncher</p></div><span class="btn">Visa schema</span></a>
-        <a class="card cta" href="${esc(C.infoUrl)}" target="_blank" rel="noopener" style="text-decoration:none"><div><h3>Information om cupen</h3><p class="muted" style="margin:4px 0 0">Hitta hit, regler, café och mer</p></div><span class="btn gold">Öppna ${ICON.ext}</span></a>
+        <div class="card cta"><div><h3>${ICON.pin} ${esc(C.venue.name)}</h3><p class="muted" style="margin:4px 0 0">${esc(C.venue.address)} · gratis parkering</p></div>
+          <div class="btn-row"><a class="btn gold" href="${esc(C.venue.googleMaps)}" target="_blank" rel="noopener">Google Maps</a><a class="btn ghost" href="${esc(C.venue.appleMaps)}" target="_blank" rel="noopener">Apple Kartor</a></div></div>
       </section>
+      <a class="card cta" href="#info" style="text-decoration:none"><div><h3>Bra att veta</h3><p class="muted" style="margin:4px 0 0">Matchtröjor, mat & kafeteria, avgifter och kontakt</p></div><span class="btn ghost">Info →</span></a>
     </div>`;
 
     const pick = document.getElementById("pick");
@@ -222,7 +243,7 @@
         shown++;
         const len = e.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
         html += `<div class="slot ${s}" id="r${e.no}"><div class="slot-time"><b>${e.start}</b><small>${e.end}</small></div>
-          <div class="card round"><div class="round-head"><span>Omgång ${e.no} · ${len}</span>${s === "now" ? '<span class="live">Pågår</span>' : ""}</div>
+          <div class="card round ${e.games[0][1]}"><div class="round-head"><span>Omgång ${e.no} · ${len}</span>${s === "now" ? '<span class="live">Pågår</span>' : ""}</div>
           <div class="games">${games.map((g) => gameCard({ round: e, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div></div></div>`;
       } else if (e.type === "resurface") {
         if (f !== "all") continue;
@@ -315,26 +336,46 @@
   }
 
   function viewInfo() {
+    const v = C.venue, k = C.contact, f = C.fee;
+    const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
     app.innerHTML = `<div class="stack">
       <h2 class="section-title">Information</h2>
-      <a class="card cta" href="${esc(C.infoUrl)}" target="_blank" rel="noopener" style="text-decoration:none">
-        <div><h3>All info om cupen</h3><p class="muted" style="margin:4px 0 0">Vägbeskrivning, parkering, café, omklädningsrum och kontaktpersoner finns samlat på cupens infosida.</p></div>
-        <span class="btn gold">Öppna infosidan ${ICON.ext}</span></a>
+      <section class="card info-card venue">
+        <div class="venue-head">
+          <div><div class="kicker">Tid & plats</div><h3 style="font-size:22px;margin:2px 0 4px">${esc(v.name)}</h3>
+          <div class="muted">${esc(v.address)}</div><div style="margin-top:4px;font-weight:600">Lördag 9 januari 2027 · ${C.schedule[0].start}–${rounds[rounds.length - 1].end}</div></div>
+        </div>
+        <div class="btn-row" style="margin-top:14px">
+          <a class="btn" href="${esc(v.googleMaps)}" target="_blank" rel="noopener">${ICON.pin} Google Maps</a>
+          <a class="btn ghost" href="${esc(v.appleMaps)}" target="_blank" rel="noopener">${ICON.pin} Apple Kartor</a>
+        </div>
+        <p class="note">${ICON.car}<span><b>Parkering:</b> ${esc(v.parking)}</span></p>
+      </section>
       <div class="grid grid-2">
-        <div class="card info-card"><h3>Speltider</h3><ul>${C.rules.map((r) => `<li>${esc(r)}</li>`).join("")}
-          <li>Första match kl ${C.schedule[0].start}, sista match slutar kl ${rounds[rounds.length - 1].end}</li></ul></div>
-        <div class="card info-card"><h3>Format</h3><ul>
-          <li>Tre grupper: Lätt/Medel A, Lätt/Medel B och Svår C</li>
-          <li>Alla möter alla i sin grupp</li>
+        <div class="card info-card"><h3>${ICON.shirt} Matchinfo</h3><ul>${li(C.matchInfo)}</ul></div>
+        <div class="card info-card"><h3>${ICON.ice} Speltider</h3><ul>${li(C.rules)}
           <li>Två matcher spelas samtidigt – Plan 1 och Plan 2</li>
-          <li>Varje lag har en lunchpaus – se respektive lags sida</li></ul></div>
-        <div class="card info-card"><h3>Tips</h3><ul>
+          <li>Alla möter alla i sin grupp</li></ul></div>
+        <div class="card info-card"><h3>${ICON.food} Mat & dryck</h3><ul>${li(C.food)}
+          <li>Lunchtider per lag finns i schemat och på lagens sidor</li></ul></div>
+        <div class="card info-card"><h3>${ICON.phone} Kontakt</h3>
+          <p style="margin:0 0 10px">Vid frågor, kontakta ${esc(k.role.toLowerCase())} <b>${esc(k.name)}</b>.</p>
+          <div class="btn-row"><a class="btn" href="${esc(k.phoneHref)}">${ICON.phone} ${esc(k.phone)}</a>
+          <a class="btn ghost" href="mailto:${esc(k.email)}">${ICON.mail} Maila</a></div>
+          <p class="muted" style="margin:10px 0 0;font-size:13.5px;word-break:break-all">${esc(k.email)}</p></div>
+      </div>
+      <details class="card info-card fee">
+        <summary><h3>${ICON.coin} Avgift & betalning <small class="muted">för lagledare</small></h3></summary>
+        <ul>${li(f.lines)}</ul>
+        <p>${esc(f.payment)}</p>
+        <ul>${li(f.terms)}</ul>
+      </details>
+      <div class="card info-card"><h3>Tips</h3><ul>
           <li>Följ ditt lag med ★ så markeras era matcher i schemat</li>
           <li>Lägg till lagets matcher i mobilens kalender från lagets sida</li>
           <li>Spara appen på hemskärmen: <em>Dela → Lägg till på hemskärmen</em></li></ul></div>
-        <div class="card info-card"><h3>Arrangör</h3>
-          <p style="margin:0">Tyresö Hanviken Hockey, Team 16. Varmt välkomna till en härlig hockeydag! 🏒</p></div>
-      </div>
+      <p style="text-align:center;margin:4px 0 0">Vi ser fram emot en rolig och fartfylld hockeydag tillsammans! 🏒<br>
+        <a class="muted" style="font-size:13.5px" href="${esc(C.infoUrl)}" target="_blank" rel="noopener">Cupens Sway-sida ↗</a></p>
     </div>`;
   }
 
