@@ -148,13 +148,21 @@
       </section>`;
     }
 
-    const favBlock = favs.length
-      ? favs.map((id) => {
+    const editor = `<div class="card fav-editor">
+        <p style="margin:0 0 12px;font-weight:600">Tryck på ★ för att följa eller sluta följa ett lag. Du kan följa flera.</p>
+        <div class="grid grid-2">${clubList().map(({ club, ids }) => ids.map((id) => `<button type="button" class="team-item pick-row${isFav(id) ? " on" : ""}" data-fav="${id}" aria-pressed="${isFav(id)}">${avatar(id)}
+          <span class="name">${esc(club)}<small>${esc(team(id).team)} · ${esc(C.groups[team(id).group].short)}</small></span>
+          <span class="star ${isFav(id) ? "on" : ""}" aria-hidden="true">${ICON.star}</span></button>`).join("")).join("")}</div>
+        <p style="margin:14px 0 0;text-align:right"><button class="btn" id="fav-done">Klar</button></p>
+      </div>`;
+
+    const favBlock = state.editFavs ? editor : favs.length
+      ? `<div class="grid ${favs.length > 1 ? "grid-2" : ""}">${favs.map((id) => {
           const nextG = gamesFor(id).find((g) => evEnd(g.round) > st.min);
           return `<a class="card team-item" href="#lag/${id}" style="padding:14px">${avatar(id)}<span class="name">${esc(teamName(id))}
             <small>${nextG ? `Nästa match ${nextG.round.start} · Plan ${nextG.plan} mot ${esc(teamName(nextG.home === id ? nextG.away : nextG.home))}` : "Alla matcher spelade"}</small></span>
             <span class="tag ${team(id).group}">${C.groups[team(id).group].short}</span></a>`;
-        }).join("")
+        }).join("")}</div>`
       : `<div class="card" style="padding:16px">
           <label for="pick" style="font-weight:700;display:block;margin-bottom:8px">Välj ditt lag</label>
           <select id="pick" class="select"><option value="">— Välj lag —</option>${
@@ -189,8 +197,8 @@
       </section>
       ${nowNext}
       <section>
-        <h2 class="section-title">${favs.length ? "Mina lag" : "Följ ditt lag"}${favs.length ? `<small><a href="#klubbar">Ändra</a></small>` : ""}</h2>
-        <div class="grid ${favs.length > 1 ? "grid-2" : ""}">${favBlock}</div>
+        <h2 class="section-title">${favs.length || state.editFavs ? "Mina lag" : "Följ ditt lag"}${favs.length && !state.editFavs ? `<small><button class="linkbtn" id="fav-edit">Ändra</button></small>` : ""}</h2>
+        ${favBlock}
       </section>
       <section class="stats">
         <div class="card stat"><b>16</b><span>lag</span></div>
@@ -208,6 +216,11 @@
 
     const pick = document.getElementById("pick");
     if (pick) pick.addEventListener("change", () => { if (pick.value) { toggleFav(pick.value); render(); } });
+    const edit = document.getElementById("fav-edit");
+    if (edit) edit.addEventListener("click", () => { state.editFavs = true; render(); });
+    const done = document.getElementById("fav-done");
+    if (done) done.addEventListener("click", () => { state.editFavs = false; render(); });
+    bindStars();
     tickCountdown();
   }
 

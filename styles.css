@@ -289,6 +289,11 @@ h2.section-title::after {
 .fee summary h3::after { content: "▾"; margin-left: auto; color: var(--muted); transition: transform .2s; }
 .fee[open] summary h3::after { transform: rotate(180deg); }
 .fee[open] summary { margin-bottom: 10px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--red); font-weight: 700; font-size: 14px; cursor: pointer; text-decoration: underline; }
+@media (prefers-color-scheme: dark) { .linkbtn { color: #ff6b7d; } }
+.fav-editor { padding: 16px; }
+.pick-row { width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.pick-row.on { border-color: var(--gold); background: rgba(168,130,63,.10); }
 .select { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font: inherit; color: var(--ink); }
 
 .foot-stripes { max-width: 1100px; margin: 10px auto 0; padding: 0 16px; }
