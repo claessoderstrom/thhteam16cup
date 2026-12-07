@@ -1,9 +1,9 @@
 // Offline support: network first, fall back to cache (bra när täckningen i ishallen är dålig).
-const CACHE = "thhcup-v5";
+const CACHE = "thhcup-v6";
 const FILES = ["./", "index.html", "styles.css", "data.js", "app.js", "manifest.webmanifest",
   "assets/logo.png", "assets/icon-192.png", "assets/icon-512.png",
   "assets/clubs/vasby.svg", "assets/clubs/dif.svg", "assets/clubs/haninge.svg", "assets/clubs/vallentuna.svg",
-  "assets/clubs/viggbyholm.svg", "assets/clubs/foc.png"];
+  "assets/clubs/viggbyholm.svg", "assets/clubs/foc.png", "assets/clubs/jarna.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
