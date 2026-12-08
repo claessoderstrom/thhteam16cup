@@ -6,12 +6,13 @@
   const FAV_KEY = "thhcup.favs";
   const state = { filter: "all" };
 
-
   // ---------- helpers ----------
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
   const team = (id) => C.teams[id];
-  const teamName = (id) => `${team(id).club} ${team(id).team.replace("Lag ", "")}`;
+  // Klubbar med bara ett lag visas utan lagnummer (t.ex. "FOC Farsta" i stället för "FOC Farsta 1").
+  const clubSize = (club) => Object.values(C.teams).filter((t) => t.club === club).length;
+  const teamName = (id) => (clubSize(team(id).club) > 1 ? `${team(id).club} ${team(id).team.replace("Lag ", "")}` : team(id).club);
 
   const CLUB_COLORS = {
     "Väsby Hockey": "#e2a400",
@@ -61,6 +62,7 @@
     return { phase: min < toMin(C.schedule[0].start) ? "morning" : "live", min };
   }
   const evEnd = (e) => toMin(e.end || e.start);
+  const dur = (e) => evEnd(e) - toMin(e.start);
   const slotState = (e, min) => (min >= toMin(e.start) && min < evEnd(e) ? "now" : min >= evEnd(e) ? "past" : "");
 
   const rounds = C.schedule.filter((e) => e.type === "round");
@@ -89,14 +91,12 @@
     food: `<svg viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 2-3 6v3h3v9"/></svg>`,
     star: `<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>`,
     cal: `<svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 12v4M10 14h4"/></svg>`,
-    ext: `<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>`,
     back: `<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>`,
     pin: `<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`,
     phone: `<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>`,
     mail: `<svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>`,
     car: `<svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3h-3v-2M6 19H3M7.5 13.5h.01M16.5 13.5h.01"/></svg>`,
     shirt: `<svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c0 2-2 3-4 3S8 5 8 3z"/></svg>`,
-    coin: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></svg>`,
     door: `<svg viewBox="0 0 24 24"><path d="M5 21V4a1 1 0 0 1 1-1h9l4 2v16M3 21h18M12 12h.01"/></svg>`,
     puck: `<svg viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="8" ry="3.5"/><path d="M4 9v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V9"/></svg>`,
     target: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>`,
@@ -104,10 +104,10 @@
   };
 
   // ---------- components ----------
-  function teamRow(id, opts = {}) {
+  function teamRow(id) {
     const t = team(id);
     const mine = isFav(id) ? " mine" : "";
-    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}${opts.sub !== false ? `<small>${esc(t.team)}</small>` : ""}</span></a>`;
+    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}<small>${esc(t.team)}</small></span></a>`;
   }
 
   function gameCard(g) {
@@ -130,7 +130,7 @@
     const teams = e.teams.filter(([t]) => filterFn(t));
     if (!teams.length) return "";
     return `<div class="event lunch">${ICON.food}<div><b>Lunch</b>
-      <div class="lunch-list">${teams.map(([t, back]) => `<a href="#lag/${t}">${esc(teamName(t))}</a> <span class="muted">(${lunchNote(back)})</span>`).join(" · ")}</div></div></div>`;
+      <div class="lunch-list">${teams.map(([t, next]) => `<a href="#lag/${t}">${esc(teamName(t))}</a> <span class="muted">(${lunchNote(next)})</span>`).join(" · ")}</div></div></div>`;
   }
 
   function puckBanner(compact) {
@@ -242,7 +242,7 @@
       ? `<div class="grid ${favs.length > 1 ? "grid-2" : ""}">${favs.map((id) => {
           const nextG = gamesFor(id).find((g) => evEnd(g.round) > st.min);
           return `<a class="card team-item" href="#lag/${id}" style="padding:14px">${avatar(id)}<span class="name">${esc(teamName(id))}
-            <small>${nextG ? `Nästa match ${nextG.round.start} · Plan ${nextG.plan} mot ${esc(teamName(nextG.home === id ? nextG.away : nextG.home))}` : "Alla matcher spelade"}</small>
+            <small>${nextG ? `${toMin(nextG.round.start) <= st.min ? "Spelar nu" : "Nästa match"} ${nextG.round.start} · Plan ${nextG.plan} mot ${esc(teamName(nextG.home === id ? nextG.away : nextG.home))}` : "Alla matcher spelade"}</small>
             <small>Omklädningsrum: ${esc(lockerFor(team(id).club) || "meddelas senare")}</small></span>
             <span class="tag ${team(id).group}">${C.groups[team(id).group].short}</span></a>`;
         }).join("")}</div>`
@@ -345,10 +345,10 @@
           <div class="games">${games.map((g) => gameCard({ round: e, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div></div></div>`;
       } else if (e.type === "resurface") {
         if (f !== "all") continue;
-        html += `<div class="slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b></div><div class="event resurface">${ICON.ice} Spolning · 15 min<span class="pill"></span></div></div>`;
+        html += `<div class="slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b></div><div class="event resurface">${ICON.ice} Spolning · ${dur(e)} min<span class="pill"></span></div></div>`;
       } else if (e.type === "puck") {
         html += `<div class="slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b><small>${e.end}</small></div>
-          <div class="event puck">${ICON.puck}<div><b>Puckkastning · 10 min</b><div>${esc(C.puckThrow.reminder)}! 🏒</div></div><span class="pill"></span></div></div>`;
+          <div class="event puck">${ICON.puck}<div><b>Puckkastning · ${dur(e)} min</b><div>${esc(C.puckThrow.reminder)}! 🏒</div></div><span class="pill"></span></div></div>`;
       } else if (e.type === "lunch") {
         const l = lunchEvent(e, teamMatch);
         if (l) html += `<div class="slot lunch-slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b></div>${l}</div>`;
@@ -563,6 +563,7 @@
     a.href = URL.createObjectURL(blob);
     a.download = `thh-cup-${id}.ics`;
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
   // ---------- router ----------

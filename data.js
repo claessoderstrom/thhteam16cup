@@ -20,7 +20,7 @@ window.CUP = {
   },
   matchInfo: [
     "Ishockeyförbundets riktlinjer för U11, barn födda 2016. (Undantag kan ges, kontakta oss.)",
-    "Två nivåer: svår och medel/lätt.",
+    "Två nivåer: Lätt/Medel och Svår.",
     "Matchtröjor: ta med både hemma- och bortatröjor.",
   ],
   food: [
@@ -95,7 +95,7 @@ window.CUP = {
   // Chronological list of events.
   // type "round": games = [[plan, group, home, away], ...]
   // type "resurface": spolning
-  // type "lunch": teams = [[teamId, backAt], ...]
+  // type "lunch": teams = [[teamId, nästa match], ...]
   schedule: [
     { type: "round", no: 1, start: "09:00", end: "09:25", games: [
       [1, "C", "haninge2", "jarna1"],
