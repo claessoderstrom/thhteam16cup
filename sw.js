@@ -1,5 +1,5 @@
 // Offline support: network first, fall back to cache (bra när täckningen i ishallen är dålig).
-const CACHE = "thhcup-v13";
+const CACHE = "thhcup-v14";
 const FILES = ["./", "index.html", "styles.css", "data.js", "app.js", "manifest.webmanifest",
   "assets/logo.png", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png",
   "assets/clubs/vasby.svg", "assets/clubs/dif.svg", "assets/clubs/haninge.svg", "assets/clubs/vallentuna.svg",

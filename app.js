@@ -146,12 +146,13 @@
   }
 
   function rinkMap() {
-    // Rinken sedd uppifrån. Plan 1 = vänster halva, Plan 2 = höger halva.
+    // Rinken sedd uppifrån. Plan 1 = vänstra änden, Plan 2 = högra änden (fram till sargen strax innanför blå linjen).
+    // Mittzonen är vilozon för avbytare, ledare och ispersonal.
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     return `<figure class="rink-map card">
-      <svg viewBox="0 0 2200 1260" role="img" aria-label="Karta över isen: Plan 1 till vänster, Plan 2 till höger. Entré och kafeteria uppe till höger.">
-        <defs><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
+      <svg viewBox="0 0 2200 1260" role="img" aria-label="Karta över isen: Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Entré och kafeteria uppe till höger.">
+        <defs><pattern id="hatch" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="entrance">
           <path d="M1990 150 L2060 200" class="arrow"/>
           <rect x="1350" y="18" width="830" height="124" rx="32"/>
@@ -161,8 +162,9 @@
         </g>
         <g clip-path="url(#rinkclip)">
           <rect x="100" y="200" width="2000" height="1020" fill="#fff"/>
-          <rect x="100" y="200" width="1000" height="1020" class="half p1"/>
-          <rect x="1100" y="200" width="1000" height="1020" class="half p2"/>
+          <rect x="806" y="200" width="588" height="1020" fill="url(#hatch)"/>
+          <rect x="100" y="200" width="706" height="1020" class="half p1"/>
+          <rect x="1394" y="200" width="706" height="1020" class="half p2"/>
           <line x1="265" y1="200" x2="265" y2="1220" class="rl thin"/>
           <line x1="1935" y1="200" x2="1935" y2="1220" class="rl thin"/>
           <path d="M265 650 a65 65 0 0 1 0 130" class="crease"/>
@@ -175,14 +177,18 @@
           <circle cx="1295" cy="470" r="14" class="rd"/><circle cx="1295" cy="960" r="14" class="rd"/>
           <circle cx="1100" cy="715" r="165" fill="#fff" class="rl"/>
           <image href="assets/logo.png" x="985" y="611" width="230" height="208"/>
-          <g class="plan-label p1"><rect x="420" y="640" width="360" height="150" rx="75"/><text x="600" y="745">PLAN 1</text></g>
-          <g class="plan-label p2"><rect x="1420" y="640" width="360" height="150" rx="75"/><text x="1600" y="745">PLAN 2</text></g>
+          <rect x="790" y="200" width="16" height="1020" class="divider"/>
+          <rect x="1394" y="200" width="16" height="1020" class="divider"/>
+          <g class="rest-label"><rect x="880" y="255" width="440" height="96" rx="48"/><text x="1100" y="322">VILOZON</text></g>
+          <g class="plan-label p1"><rect x="350" y="640" width="360" height="150" rx="75"/><text x="530" y="745">PLAN 1</text></g>
+          <g class="plan-label p2"><rect x="1490" y="640" width="360" height="150" rx="75"/><text x="1670" y="745">PLAN 2</text></g>
         </g>
         <rect x="100" y="200" width="2000" height="1020" rx="260" class="boards"/>
       </svg>
       <figcaption>
-        <span class="plan p1">Plan 1</span> vänster halva
-        <span class="plan p2">Plan 2</span> höger halva
+        <span class="cap"><span class="plan p1">Plan 1</span> vänstra änden</span>
+        <span class="cap"><span class="plan p2">Plan 2</span> högra änden</span>
+        <span class="cap"><span class="rest-chip">Vilozon</span> mitten – avbytare, ledare &amp; ispersonal</span>
         <span class="cap-ent">${ICON.door} Entré &amp; kafeteria uppe till höger</span>
       </figcaption>
     </figure>`;

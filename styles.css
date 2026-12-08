@@ -264,6 +264,10 @@ h2.section-title::after {
 .rink-map .blue { fill: #4a78c2; }
 .rink-map .red { fill: #c8102e; }
 .rink-map .crease { fill: #d6ecf7; stroke: #c48a96; stroke-width: 5; }
+.rink-map .divider { fill: #23314d; }
+.rink-map .rest-label rect { fill: #6b7280; stroke: #fff; stroke-width: 8; }
+.rink-map .rest-label text { fill: #fff; font: 900 58px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; letter-spacing: 3px; }
+.rest-chip { display: inline-flex; font-weight: 800; font-size: 12px; letter-spacing: .3px; text-transform: uppercase; color: #fff; background: #6b7280; padding: 3px 9px; border-radius: 999px; }
 .rink-map .plan-label rect { stroke: #fff; stroke-width: 10; }
 .rink-map .plan-label.p1 rect { fill: var(--p1); }
 .rink-map .plan-label.p2 rect { fill: var(--p2); }
@@ -274,7 +278,7 @@ h2.section-title::after {
 .rink-map .entrance .arrow { stroke: #17171c; stroke-width: 12; stroke-linecap: round; }
 @media (prefers-color-scheme: dark) { .rink-map .entrance rect { fill: #3a3a44; } .rink-map .entrance .arrow { stroke: #8a8a93; } }
 .rink-map figcaption { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: center; font-size: 13.5px; color: var(--muted); margin-top: 8px; }
-.rink-map figcaption .plan { margin-left: 6px; }
+.rink-map figcaption .cap { display: inline-flex; align-items: center; gap: 6px; }
 .cap-ent { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
 .cap-ent svg { width: 16px; height: 16px; stroke: currentColor; fill: none; }
 
