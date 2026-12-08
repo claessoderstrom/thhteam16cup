@@ -436,3 +436,35 @@ h2.section-title::after {
   background: #fff1d6; border: 1px solid #f1cf8f; color: #8a4b00; font-size: 13.5px; }
 .jersey-plan { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; }
 .jersey-plan svg { width: 16px; height: 16px; flex: none; }
+.jersey-col { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding-left: 6px; }
+.team-row .jersey-col .jersey { margin: 0; padding: 0; }
+.swap-badge { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #8a4b00; background: #fff1d6; border: 1px solid #f1cf8f; border-radius: 999px; padding: 0 7px; }
+.jersey-link { display: flex; align-items: center; gap: 4px; padding: 12px 14px; margin: 0 0 14px; text-decoration: none; color: inherit; }
+.jersey-link .shirt-ico { width: 26px; height: 26px; }
+.jersey-link > span:not(.go) { display: flex; flex-direction: column; margin-left: 8px; flex: 1; }
+.jersey-link small { color: var(--muted); font-size: 13px; }
+.jersey-link .go { font-size: 26px; color: var(--muted); margin-left: 6px; }
+.swap-list { display: grid; gap: 8px; }
+.swap-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #f1cf8f; background: #fff8ea; text-decoration: none; color: inherit; }
+.swap-item.mine { box-shadow: 0 0 0 2px var(--gold) inset; }
+.swap-item .name { flex: 1; font-weight: 600; min-width: 0; }
+.swap-item .name small { display: block; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.swap-time { display: flex; flex-direction: column; align-items: center; min-width: 46px; }
+.swap-time small { color: var(--muted); font-size: 11.5px; }
+.swap-arrow { display: flex; align-items: center; gap: 4px; }
+.swap-arrow .jersey span { display: none; }
+.swap-arrow .shirt-ico { width: 26px; height: 26px; }
+.swap-arrow .arr { font-weight: 800; color: #8a4b00; }
+.jplan { display: grid; gap: 6px; }
+.jplan-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); text-decoration: none; color: inherit; flex-wrap: wrap; }
+.jplan-row.mine { border-color: var(--gold); }
+.jplan-team { display: flex; align-items: center; gap: 10px; flex: 1 1 150px; min-width: 0; font-weight: 600; }
+.jplan-seq { display: flex; gap: 4px; flex-wrap: wrap; }
+.jplan-cell { display: flex; flex-direction: column; align-items: center; padding: 3px 3px 2px; border-radius: 8px; min-width: 40px; }
+.jplan-cell .shirt-ico { width: 24px; height: 24px; }
+.jplan-cell small { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+.jplan-cell.change { background: #fff1d6; box-shadow: 0 0 0 1px #f1cf8f inset; }
+@media (prefers-color-scheme: dark) {
+  .swap-item { background: rgba(241,207,143,.08); border-color: rgba(241,207,143,.35); }
+  .jplan-cell.change, .swap-badge { background: rgba(241,207,143,.15); color: #f1cf8f; }
+}

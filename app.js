@@ -166,7 +166,7 @@
   function teamRow(id, jersey) {
     const t = team(id);
     const mine = isFav(id) ? " mine" : "";
-    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}<small>${esc(t.team)}</small></span>${jersey ? jerseyChip(jersey, false) : ""}</a>`;
+    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}<small>${esc(t.team)}</small></span>${jersey ? `<span class="jersey-col">${jerseyChip(jersey)}${jersey.change ? `<span class="swap-badge">Byte!</span>` : ""}</span>` : ""}</a>`;
   }
 
   function gameCard(g) {
@@ -420,6 +420,7 @@
       <div class="chips no-print" role="toolbar" aria-label="Filtrera">${chips.map(([k, l]) =>
         `<button class="chip" data-filter="${k}" aria-pressed="${f === k}">${C.groups[k] ? `<span class="dot ${k}"></span>` : ""}${esc(l)}</button>`).join("")}</div>
       <p class="muted" style="margin:0 0 14px;font-size:14px">${C.rules.join(" · ")}</p>
+      ${C.jerseys ? `<a class="card jersey-link no-print" href="#trojor">${shirtSvg("Röd")}${shirtSvg("Vit")}<span><b>Tröjfärger</b><small>Tröjan står vid varje lag i schemat. ${jerseyChanges().length} lag byter tröja under dagen – se tröjplanen</small></span><span class="go">›</span></a>` : ""}
       <div class="timeline" id="timeline">${html || `<div class="card empty">Inga matcher matchar filtret.</div>`}</div>
       <button class="jump-now no-print" id="jump-now" hidden>${ICON.target} Till aktuell omgång</button>
       <p class="no-print" style="text-align:center"><button class="btn ghost" onclick="window.print()">${ICON.print} Skriv ut</button></p>`;
@@ -563,6 +564,53 @@
     document.getElementById("ics").addEventListener("click", () => downloadICS(id));
   }
 
+  function jerseyChanges() {
+    const out = [];
+    for (const id of Object.keys(C.teams)) {
+      const gs = gamesFor(id);
+      gs.forEach((g, i) => {
+        const j = jerseyFor(g.round.no, id);
+        if (j && j.change) out.push({ id, g, to: j.color, from: jerseyFor(gs[i - 1].round.no, id).color });
+      });
+    }
+    return out.sort((a, b) => toMin(a.g.round.start) - toMin(b.g.round.start));
+  }
+
+  function viewJerseys() {
+    const favs = getFavs();
+    const changes = jerseyChanges();
+    const clubName = (club) => (club === "THH" ? "Tyresö Hanviken Hockey" : club);
+    app.innerHTML = `<div class="stack">
+      <h2 class="section-title">Tröjfärger</h2>
+      <p class="muted" style="margin:-6px 0 0;font-size:14.5px">Tröjplanen är gjord så att två lag aldrig har samma färg i en match, och så att inget lag behöver byta tröja mer än en gång under dagen. Ta med båda tröjorna!</p>
+
+      <section class="card info-card"><h3>${ICON.shirt} Byten under dagen <small class="muted">${changes.length} lag</small></h3>
+        ${changes.length ? `<div class="swap-list">${changes.map((c) => `<a class="swap-item${favs.includes(c.id) ? " mine" : ""}" href="#lag/${c.id}">
+          <span class="swap-time"><b>${c.g.round.start}</b><small>Omg ${c.g.round.no}</small></span>
+          ${avatar(c.id)}<span class="name">${esc(teamName(c.id))}<small>${esc(C.groups[team(c.id).group].short)}</small></span>
+          <span class="swap-arrow">${jerseyChip({ color: c.from })}<span class="arr">→</span>${jerseyChip({ color: c.to })}</span></a>`).join("")}</div>`
+          : `<p class="muted">Inga lag behöver byta tröja.</p>`}
+      </section>
+
+      ${Object.keys(C.groups).map((grp) => {
+        const ids = Object.keys(C.teams).filter((id) => team(id).group === grp);
+        return `<section class="card info-card"><h3><span class="tag ${grp}">${esc(C.groups[grp].short)}</span> ${esc(C.groups[grp].level)}</h3>
+          <div class="jplan">${ids.map((id) => {
+            const gs = gamesFor(id);
+            return `<a class="jplan-row${favs.includes(id) ? " mine" : ""}" href="#lag/${id}">
+              <span class="jplan-team">${avatar(id)}<span class="name">${esc(teamName(id))}</span></span>
+              <span class="jplan-seq">${gs.map((g) => { const j = jerseyFor(g.round.no, id); return j ? `<span class="jplan-cell${j.change ? " change" : ""}" title="Omgång ${g.round.no} ${g.round.start}: ${esc(j.color)}">${shirtSvg(j.color)}<small>${g.round.start}</small></span>` : ""; }).join("")}</span></a>`;
+          }).join("")}</div></section>`;
+      }).join("")}
+
+      <section class="card info-card"><h3>${ICON.shirt} Klubbarnas färger</h3>
+        <div class="locker-list">${clubList().map(({ club, ids }) => `<div class="team-item">${avatar(ids[0])}
+          <span class="name">${esc(clubName(club))}</span>${(C.jerseys[club] || []).map((c) => jerseyChip({ color: c })).join("")}</div>`).join("")}</div>
+        <p class="muted" style="margin:12px 0 0;font-size:13px">Färgerna är klubbarnas registrerade matchställ. Stämmer något inte? Kontakta ${esc(C.contact.name)}.</p>
+      </section>
+    </div>`;
+  }
+
   function viewInfo() {
     const v = C.venue, k = C.contact;
     const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
@@ -593,10 +641,7 @@
           <a class="btn ghost" href="mailto:${esc(k.email)}">${ICON.mail} Maila</a></div>
           <p class="muted" style="margin:10px 0 0;font-size:13.5px;word-break:break-all">${esc(k.email)}</p></div>
       </div>
-      ${C.jerseys ? `<div class="card info-card"><h3>${ICON.shirt} Matchtröjor</h3>
-        <p class="muted" style="margin:0 0 12px;font-size:14px">Appen har gjort en tröjplan så att inga lag har samma färg i en match och inget lag behöver byta tröja mer än en gång. Se vilken tröja ni har i varje match på lagets sida och i schemat.</p>
-        <div class="locker-list">${clubList().map(({ club, ids }) => `<div class="team-item">${avatar(ids[0])}
-          <span class="name">${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</span>${(C.jerseys[club] || []).map((c) => jerseyChip({ color: c })).join("")}</div>`).join("")}</div></div>` : ""}
+      ${C.jerseys ? `<a class="card jersey-link" href="#trojor">${shirtSvg("Röd")}${shirtSvg("Vit")}<span><b>Tröjfärger</b><small>Vilken tröja varje lag har i varje match – och vilka lag som byter</small></span><span class="go">›</span></a>` : ""}
       <div class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
         <div class="locker-list">${clubList().map(({ club, ids }) => `<div class="team-item">${avatar(ids[0])}
           <span class="name">${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</span>${lockerFor(club) ? `<span class="locker-nr">${esc(lockerFor(club))}</span>` : `<span class="locker-nr tbd">Meddelas senare</span>`}</div>`).join("")}</div></div>
@@ -647,6 +692,7 @@
     else if (view === "klubbar" || view === "lag") viewClubs();
     else if (view === "grupper") viewGroups();
     else if (view === "info") viewInfo();
+    else if (view === "trojor" && C.jerseys) viewJerseys();
     else viewHome();
   }
 
