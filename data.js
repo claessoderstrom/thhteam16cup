@@ -28,19 +28,24 @@ window.CUP = {
     "Lunch och mellanmål ingår till spelare och ledare.",
     "Kafeteria finns i ishallen med försäljning av mat, dryck och annat tilltugg.",
   ],
-  fee: {
-    lines: [
-      "Lag 1: 2 500 kr/lag + 200 kr/spelare",
-      "Lag 2: 2 000 kr/lag + 200 kr/spelare",
-      "I avgiften ingår 8 spelare (inkl. målvakt) + 2 ledare, samt lunch till spelare och ledare.",
-      "Fler ledare per lag: 200 kr/ledare.",
-    ],
-    payment: "Betalning till THH16:s konto i Swedbank – clearing 8327-9, kontonummer 764 950 756-8. Det går också bra att swisha.",
-    terms: [
-      "Anmälan är bindande och blir giltig först när betalningen har kommit in.",
-      "Avanmälan sker skriftligen via e-post eller, helst, via telefon till Frida Östhem.",
-    ],
+  // Puckkastning – lyfts fram på startsidan, i schemat och under info
+  puckThrow: {
+    title: "Puckkastning",
+    reminder: "Glöm inte att köpa puckor till puckkastningen",
   },
+
+  // Omklädningsrum per klubb. null = inte bestämt än (visas som "Meddelas senare").
+  lockerRooms: {
+    "THH": "10",
+    "Djurgårdens IF lag 16": null,
+    "FOC Farsta": null,
+    "Haninge Anchors": null,
+    "Järna SK": null,
+    "Vallentuna Hockey": null,
+    "Viggbyholm": null,
+    "Väsby Hockey": null,
+  },
+
   rules: [
     "Lätt/Medel: 2 × 8 min",
     "Svår: 2 × 12 min (längre speltid pga färre lag, dvs färre matcher)",
@@ -93,74 +98,73 @@ window.CUP = {
   // type "resurface": spolning
   // type "lunch": teams = [[teamId, backAt], ...]
   schedule: [
-    { type: "round", no: 1, start: "08:00", end: "08:17", games: [
-      [1, "A", "vasby1", "dif1"],
-      [2, "A", "haninge1", "vallentuna2"] ] },
-    { type: "round", no: 2, start: "08:24", end: "08:41", games: [
-      [1, "A", "jarna3", "thh2"],
-      [2, "B", "viggbyholm1", "foc1"] ] },
-    { type: "round", no: 3, start: "08:48", end: "09:05", games: [
-      [1, "B", "jarna2", "vasby2"],
-      [2, "B", "thh1", "vallentuna1"] ] },
-    { type: "resurface", start: "09:12", end: "09:27" },
-    { type: "round", no: 4, start: "09:27", end: "09:52", games: [
-      [1, "C", "viggbyholm2", "haninge2"],
+    { type: "round", no: 1, start: "09:00", end: "09:25", games: [
+      [1, "C", "haninge2", "jarna1"],
+      [2, "C", "viggbyholm2", "thh3"] ] },
+    { type: "round", no: 2, start: "09:32", end: "09:49", games: [
+      [1, "B", "thh1", "vasby2"],
+      [2, "A", "thh2", "jarna3"] ] },
+    { type: "round", no: 3, start: "09:56", end: "10:21", games: [
+      [1, "C", "haninge2", "viggbyholm2"],
       [2, "C", "jarna1", "thh3"] ] },
-    { type: "round", no: 5, start: "09:59", end: "10:16", games: [
-      [1, "A", "vasby1", "haninge1"],
-      [2, "A", "jarna3", "dif1"] ] },
-    { type: "round", no: 6, start: "10:23", end: "10:40", games: [
-      [1, "A", "thh2", "vallentuna2"],
-      [2, "B", "viggbyholm1", "jarna2"] ] },
-    { type: "resurface", start: "10:47", end: "11:02" },
-    { type: "round", no: 7, start: "11:02", end: "11:19", games: [
-      [1, "B", "thh1", "foc1"],
-      [2, "B", "vallentuna1", "vasby2"] ] },
-    { type: "lunch", start: "11:19", teams: [
-      ["foc1", "13:01"], ["thh1", "12:37"], ["vallentuna1", "13:01"], ["vasby2", "13:01"] ] },
-    { type: "round", no: 8, start: "11:26", end: "11:43", games: [
-      [1, "A", "vasby1", "jarna3"],
+    { type: "resurface", start: "10:28", end: "10:43" },
+    { type: "round", no: 4, start: "10:43", end: "11:00", games: [
+      [1, "A", "haninge1", "jarna3"],
+      [2, "B", "vasby2", "viggbyholm1"] ] },
+    { type: "round", no: 5, start: "11:07", end: "11:32", games: [
+      [1, "C", "jarna1", "viggbyholm2"],
+      [2, "C", "haninge2", "thh3"] ] },
+    // Lunch: [lag, nästa match] – null betyder klara för dagen
+    { type: "lunch", start: "11:30", teams: [
+      ["dif1", "12:42"], ["vasby1", "12:42"], ["foc1", "13:45"], ["jarna2", "13:06"],
+      ["vallentuna1", "12:18"], ["vasby2", "12:18"], ["viggbyholm1", "12:18"], ["thh1", "12:18"] ] },
+    { type: "lunch", start: "11:32", teams: [
+      ["haninge2", null], ["jarna1", null], ["viggbyholm2", null], ["thh3", null] ] },
+    { type: "round", no: 6, start: "11:39", end: "11:56", games: [
+      [1, "A", "jarna3", "vallentuna2"],
       [2, "A", "thh2", "haninge1"] ] },
-    { type: "lunch", start: "11:43", teams: [
-      ["haninge1", "14:04"], ["jarna3", "13:25"], ["thh2", "13:25"], ["vasby1", "13:25"] ] },
-    { type: "round", no: 9, start: "11:50", end: "12:15", games: [
-      [1, "C", "viggbyholm2", "jarna1"],
-      [2, "C", "thh3", "haninge2"] ] },
-    { type: "lunch", start: "12:15", teams: [
-      ["haninge2", "14:28"], ["jarna1", "14:28"], ["thh3", "14:28"], ["viggbyholm2", "14:28"] ] },
-    { type: "resurface", start: "12:22", end: "12:37" },
-    { type: "round", no: 10, start: "12:37", end: "12:54", games: [
-      [1, "A", "vallentuna2", "dif1"],
-      [2, "B", "viggbyholm1", "thh1"] ] },
-    { type: "lunch", start: "12:54", teams: [
-      ["dif1", "14:04"], ["vallentuna2", "13:25"], ["viggbyholm1", "14:04"] ] },
-    { type: "round", no: 11, start: "13:01", end: "13:18", games: [
-      [1, "B", "vallentuna1", "jarna2"],
-      [2, "B", "vasby2", "foc1"] ] },
-    { type: "lunch", start: "13:18", teams: [
-      ["jarna2", "15:00"] ] },
-    { type: "round", no: 12, start: "13:25", end: "13:42", games: [
-      [1, "A", "vasby1", "thh2"],
-      [2, "A", "vallentuna2", "jarna3"] ] },
-    { type: "resurface", start: "13:49", end: "14:04" },
-    { type: "round", no: 13, start: "14:04", end: "14:21", games: [
+    { type: "lunch", start: "11:56", teams: [
+      ["haninge1", "12:42"], ["jarna3", "12:42"], ["vallentuna2", "13:06"], ["thh2", "13:06"] ] },
+    { type: "resurface", start: "12:03", end: "12:18" },
+    { type: "round", no: 7, start: "12:18", end: "12:35", games: [
+      [1, "B", "vallentuna1", "vasby2"],
+      [2, "B", "thh1", "viggbyholm1"] ] },
+    { type: "round", no: 8, start: "12:42", end: "12:59", games: [
+      [1, "A", "haninge1", "vasby1"],
+      [2, "A", "jarna3", "dif1"] ] },
+    { type: "round", no: 9, start: "13:06", end: "13:23", games: [
+      [1, "A", "thh2", "vallentuna2"],
+      [2, "B", "thh1", "jarna2"] ] },
+    { type: "resurface", start: "13:30", end: "13:45" },
+    { type: "round", no: 10, start: "13:45", end: "14:02", games: [
+      [1, "A", "vasby1", "jarna3"],
+      [2, "B", "foc1", "vasby2"] ] },
+    { type: "round", no: 11, start: "14:09", end: "14:26", games: [
       [1, "A", "dif1", "haninge1"],
       [2, "B", "viggbyholm1", "vallentuna1"] ] },
-    { type: "round", no: 14, start: "14:28", end: "14:53", games: [
-      [1, "C", "viggbyholm2", "thh3"],
-      [2, "C", "haninge2", "jarna1"] ] },
-    { type: "round", no: 15, start: "15:00", end: "15:17", games: [
-      [1, "B", "vasby2", "thh1"],
-      [2, "B", "foc1", "jarna2"] ] },
-    { type: "resurface", start: "15:24", end: "15:39" },
-    { type: "round", no: 16, start: "15:39", end: "15:56", games: [
-      [1, "A", "vasby1", "vallentuna2"],
-      [2, "A", "dif1", "thh2"] ] },
-    { type: "round", no: 17, start: "16:03", end: "16:20", games: [
-      [1, "A", "haninge1", "jarna3"],
-      [2, "B", "viggbyholm1", "vasby2"] ] },
-    { type: "round", no: 18, start: "16:27", end: "16:44", games: [
-      [1, "B", "foc1", "vallentuna1"],
-      [2, "B", "jarna2", "thh1"] ] },
+    { type: "round", no: 12, start: "14:33", end: "14:50", games: [
+      [1, "B", "vasby2", "jarna2"],
+      [2, "A", "vallentuna2", "vasby1"] ] },
+    { type: "puck", start: "14:57", end: "15:07" },
+    { type: "resurface", start: "15:07", end: "15:22" },
+    { type: "round", no: 13, start: "15:22", end: "15:39", games: [
+      [1, "B", "thh1", "foc1"],
+      [2, "A", "thh2", "dif1"] ] },
+    { type: "round", no: 14, start: "15:46", end: "16:03", games: [
+      [1, "A", "vallentuna2", "haninge1"],
+      [2, "B", "jarna2", "vallentuna1"] ] },
+    { type: "round", no: 15, start: "16:10", end: "16:27", games: [
+      [1, "A", "vasby1", "dif1"],
+      [2, "B", "viggbyholm1", "foc1"] ] },
+    { type: "resurface", start: "16:34", end: "16:49" },
+    { type: "round", no: 16, start: "16:49", end: "17:06", games: [
+      [1, "B", "foc1", "jarna2"],
+      [2, "B", "thh1", "vallentuna1"] ] },
+    { type: "round", no: 17, start: "17:13", end: "17:30", games: [
+      [1, "A", "dif1", "vallentuna2"],
+      [2, "A", "thh2", "vasby1"] ] },
+    { type: "round", no: 18, start: "17:37", end: "17:54", games: [
+      [1, "B", "vallentuna1", "foc1"],
+      [2, "B", "jarna2", "viggbyholm1"] ] },
   ],
 };

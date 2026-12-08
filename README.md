@@ -11,7 +11,10 @@ Mobilanpassad, fungerar på dator och kan sparas på hemskärmen. Fungerar offli
 3. Efter någon minut finns appen på `https://claessoderstrom.github.io/thhteam16cup/`.
 
 ## Ändra innehåll
-All data (lag, grupper, schema, länk till infosidan) finns i `data.js`.
+All data finns i `data.js`:
+- **Omklädningsrum:** fyll i numret under `lockerRooms` (t.ex. `"Järna SK": "4"`). `null` visas som "Meddelas senare".
+- **Schema:** `schedule` – omgångar, spolning, lunch (`[lag, nästa match]`, `null` = klara för dagen) och puckkastning.
+- Lag, grupper, klubbmärken, kontakt och plats.
 
 ## Testa "live-läget"
 Lägg till `?now=2027-01-09T10:05` i adressen för att se hur appen ser ut under cupdagen.

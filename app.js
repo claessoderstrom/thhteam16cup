@@ -71,8 +71,17 @@
     return allGames.filter((g) => g.home === id || g.away === id);
   }
   function lunchFor(id) {
-    for (const e of C.schedule) if (e.type === "lunch") for (const [t, back] of e.teams) if (t === id) return { start: e.start, back };
+    for (const e of C.schedule) if (e.type === "lunch") for (const [t, next] of e.teams) if (t === id) return { start: e.start, next };
     return null;
+  }
+  const lunchNote = (next) => (next ? `nästa match ${next}` : "klara för dagen");
+  const puckEvent = C.schedule.find((e) => e.type === "puck");
+  const lockerFor = (club) => ((C.lockerRooms || {})[club] || null);
+  function lockerBadge(club, big) {
+    const nr = lockerFor(club);
+    return nr
+      ? `<span class="locker${big ? " big" : ""}" title="Omklädningsrum">${ICON.door}<span>Omklädningsrum</span><b>${esc(nr)}</b></span>`
+      : `<span class="locker tbd${big ? " big" : ""}" title="Omklädningsrum">${ICON.door}<span>Omklädningsrum</span><b>Meddelas senare</b></span>`;
   }
 
   // ---------- icons ----------
@@ -89,6 +98,9 @@
     car: `<svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3h-3v-2M6 19H3M7.5 13.5h.01M16.5 13.5h.01"/></svg>`,
     shirt: `<svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c0 2-2 3-4 3S8 5 8 3z"/></svg>`,
     coin: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></svg>`,
+    door: `<svg viewBox="0 0 24 24"><path d="M5 21V4a1 1 0 0 1 1-1h9l4 2v16M3 21h18M12 12h.01"/></svg>`,
+    puck: `<svg viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="8" ry="3.5"/><path d="M4 9v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V9"/></svg>`,
+    target: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>`,
     print: `<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>`,
   };
 
@@ -102,7 +114,7 @@
   function gameCard(g) {
     const mine = isFav(g.home) || isFav(g.away) ? " mine" : "";
     return `<div class="game${mine}">
-      <div class="game-top"><span>Plan ${g.plan}</span><span class="tag ${g.group}">${esc(C.groups[g.group].short)}</span></div>
+      <div class="game-top"><span class="plan p${g.plan}">Plan ${g.plan}</span><span class="tag ${g.group}">${esc(C.groups[g.group].short)}</span></div>
       <div class="vs">${teamRow(g.home)}${teamRow(g.away)}</div>
     </div>`;
   }
@@ -119,7 +131,62 @@
     const teams = e.teams.filter(([t]) => filterFn(t));
     if (!teams.length) return "";
     return `<div class="event lunch">${ICON.food}<div><b>Lunch</b>
-      <div class="lunch-list">${teams.map(([t, back]) => `<a href="#lag/${t}">${esc(teamName(t))}</a> <span class="muted">(tillbaka ${back})</span>`).join(" · ")}</div></div></div>`;
+      <div class="lunch-list">${teams.map(([t, back]) => `<a href="#lag/${t}">${esc(teamName(t))}</a> <span class="muted">(${lunchNote(back)})</span>`).join(" · ")}</div></div></div>`;
+  }
+
+  function puckBanner(compact) {
+    if (!puckEvent) return "";
+    const st = dayStatus();
+    if (st.phase === "after" || (st.phase === "live" && st.min >= evEnd(puckEvent))) return "";
+    const live = st.phase === "live" && slotState(puckEvent, st.min) === "now";
+    return `<div class="puck-banner${compact ? " compact" : ""}">
+      <div class="puck-icon">${ICON.puck}</div>
+      <div><div class="kicker">${live ? "Pågår nu!" : `Kl ${puckEvent.start} · ${C.puckThrow.title}`}</div>
+      <b>${esc(C.puckThrow.reminder)} kl ${puckEvent.start}! 🏒</b>
+      ${compact ? "" : `<div class="muted">Puckkastningen pågår ${puckEvent.start}–${puckEvent.end}.</div>`}</div></div>`;
+  }
+
+  function rinkMap() {
+    // Rinken sedd uppifrån. Plan 1 = vänster halva, Plan 2 = höger halva.
+    const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
+      <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
+    return `<figure class="rink-map card">
+      <svg viewBox="0 0 2200 1260" role="img" aria-label="Karta över isen: Plan 1 till vänster, Plan 2 till höger. Entré och kafeteria uppe till höger.">
+        <defs><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
+        <g class="entrance">
+          <path d="M1990 150 L2060 200" class="arrow"/>
+          <rect x="1350" y="18" width="830" height="124" rx="32"/>
+          <g transform="translate(1392 49) scale(2.6)" class="ico">${ICON.door.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <g transform="translate(1470 49) scale(2.6)" class="ico">${ICON.food.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <text x="1555" y="102">Entré &amp; kafeteria</text>
+        </g>
+        <g clip-path="url(#rinkclip)">
+          <rect x="100" y="200" width="2000" height="1020" fill="#fff"/>
+          <rect x="100" y="200" width="1000" height="1020" class="half p1"/>
+          <rect x="1100" y="200" width="1000" height="1020" class="half p2"/>
+          <line x1="265" y1="200" x2="265" y2="1220" class="rl thin"/>
+          <line x1="1935" y1="200" x2="1935" y2="1220" class="rl thin"/>
+          <path d="M265 650 a65 65 0 0 1 0 130" class="crease"/>
+          <path d="M1935 650 a65 65 0 0 0 0 130" class="crease"/>
+          <rect x="820" y="200" width="18" height="1020" class="blue"/>
+          <rect x="1362" y="200" width="18" height="1020" class="blue"/>
+          <rect x="1088" y="200" width="24" height="1020" class="red"/>
+          ${circle(465, 470)}${circle(465, 960)}${circle(1735, 470)}${circle(1735, 960)}
+          <circle cx="905" cy="470" r="14" class="rd"/><circle cx="905" cy="960" r="14" class="rd"/>
+          <circle cx="1295" cy="470" r="14" class="rd"/><circle cx="1295" cy="960" r="14" class="rd"/>
+          <circle cx="1100" cy="715" r="165" fill="#fff" class="rl"/>
+          <image href="assets/logo.png" x="985" y="611" width="230" height="208"/>
+          <g class="plan-label p1"><rect x="420" y="640" width="360" height="150" rx="75"/><text x="600" y="745">PLAN 1</text></g>
+          <g class="plan-label p2"><rect x="1420" y="640" width="360" height="150" rx="75"/><text x="1600" y="745">PLAN 2</text></g>
+        </g>
+        <rect x="100" y="200" width="2000" height="1020" rx="260" class="boards"/>
+      </svg>
+      <figcaption>
+        <span class="plan p1">Plan 1</span> vänster halva
+        <span class="plan p2">Plan 2</span> höger halva
+        <span class="cap-ent">${ICON.door} Entré &amp; kafeteria uppe till höger</span>
+      </figcaption>
+    </figure>`;
   }
 
   // ---------- views ----------
@@ -136,12 +203,13 @@
 
     let nowNext = "";
     if (st.phase === "live" || st.phase === "morning") {
-      const cur = C.schedule.find((e) => slotState(e, st.min) === "now");
+      const cur = C.schedule.find((e) => e.type !== "lunch" && slotState(e, st.min) === "now");
       const next = rounds.find((r) => toMin(r.start) > st.min);
       nowNext = `<section class="grid grid-2 nownext">
         <div class="card"><h3>${cur ? '<span class="live">Pågår</span>' : "Just nu"}</h3>${
           !cur ? `<p class="muted">Ingen match just nu.</p>` :
           cur.type === "round" ? roundCard(cur, `<span>${cur.start}–${cur.end}</span>`) :
+          cur.type === "puck" ? `<div class="event puck">${ICON.puck} Puckkastning ${cur.start}–${cur.end}</div>` :
           `<div class="event resurface">${ICON.ice} Spolning ${cur.start}–${cur.end}</div>`}
         </div>
         <div class="card"><h3>Nästa</h3>${next ? roundCard(next, `<span>${next.start}–${next.end}</span>`) : `<p class="muted">Inga fler matcher idag.</p>`}</div>
@@ -160,7 +228,8 @@
       ? `<div class="grid ${favs.length > 1 ? "grid-2" : ""}">${favs.map((id) => {
           const nextG = gamesFor(id).find((g) => evEnd(g.round) > st.min);
           return `<a class="card team-item" href="#lag/${id}" style="padding:14px">${avatar(id)}<span class="name">${esc(teamName(id))}
-            <small>${nextG ? `Nästa match ${nextG.round.start} · Plan ${nextG.plan} mot ${esc(teamName(nextG.home === id ? nextG.away : nextG.home))}` : "Alla matcher spelade"}</small></span>
+            <small>${nextG ? `Nästa match ${nextG.round.start} · Plan ${nextG.plan} mot ${esc(teamName(nextG.home === id ? nextG.away : nextG.home))}` : "Alla matcher spelade"}</small>
+            <small>Omklädningsrum: ${esc(lockerFor(team(id).club) || "meddelas senare")}</small></span>
             <span class="tag ${team(id).group}">${C.groups[team(id).group].short}</span></a>`;
         }).join("")}</div>`
       : `<div class="card" style="padding:16px">
@@ -195,6 +264,7 @@
           ${top}
         </div>
       </section>
+      ${puckBanner(false)}
       ${nowNext}
       <section>
         <h2 class="section-title">${favs.length || state.editFavs ? "Mina lag" : "Följ ditt lag"}${favs.length && !state.editFavs ? `<small><button class="linkbtn" id="fav-edit">Ändra</button></small>` : ""}</h2>
@@ -211,7 +281,7 @@
         <div class="card cta"><div><h3>${ICON.pin} ${esc(C.venue.name)}</h3><p class="muted" style="margin:4px 0 0">${esc(C.venue.address)} · gratis parkering</p></div>
           <div class="btn-row"><a class="btn gold" href="${esc(C.venue.googleMaps)}" target="_blank" rel="noopener">Google Maps</a><a class="btn ghost" href="${esc(C.venue.appleMaps)}" target="_blank" rel="noopener">Apple Kartor</a></div></div>
       </section>
-      <a class="card cta" href="#info" style="text-decoration:none"><div><h3>Bra att veta</h3><p class="muted" style="margin:4px 0 0">Matchtröjor, mat & kafeteria, avgifter och kontakt</p></div><span class="btn ghost">Info →</span></a>
+      <a class="card cta" href="#info" style="text-decoration:none"><div><h3>Bra att veta</h3><p class="muted" style="margin:4px 0 0">Omklädningsrum, matchtröjor, mat & kafeteria och kontakt</p></div><span class="btn ghost">Info →</span></a>
     </div>`;
 
     const pick = document.getElementById("pick");
@@ -249,39 +319,86 @@
 
     let html = "";
     let shown = 0;
+    const attrs = (e) => `data-s="${toMin(e.start)}" data-e="${evEnd(e)}"`;
     for (const e of C.schedule) {
-      const s = st.phase === "live" ? slotState(e, st.min) : st.phase === "after" ? "past" : "";
       if (e.type === "round") {
         const games = e.games.filter(gameMatch);
         if (!games.length) continue;
         shown++;
         const len = e.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
-        html += `<div class="slot ${s}" id="r${e.no}"><div class="slot-time"><b>${e.start}</b><small>${e.end}</small></div>
-          <div class="card round ${e.games[0][1]}"><div class="round-head"><span>Omgång ${e.no} · ${len}</span>${s === "now" ? '<span class="live">Pågår</span>' : ""}</div>
+        html += `<div class="slot round-slot" id="r${e.no}" ${attrs(e)}><div class="slot-time"><b>${e.start}</b><small>${e.end}</small></div>
+          <div class="card round ${e.games[0][1]}"><div class="round-head"><span>Omgång ${e.no} · ${len}</span><span class="pill"></span></div>
           <div class="games">${games.map((g) => gameCard({ round: e, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div></div></div>`;
       } else if (e.type === "resurface") {
         if (f !== "all") continue;
-        html += `<div class="slot ${s}"><div class="slot-time"><b>${e.start}</b></div><div class="event resurface">${ICON.ice} Spolning · 15 min</div></div>`;
+        html += `<div class="slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b></div><div class="event resurface">${ICON.ice} Spolning · 15 min<span class="pill"></span></div></div>`;
+      } else if (e.type === "puck") {
+        html += `<div class="slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b><small>${e.end}</small></div>
+          <div class="event puck">${ICON.puck}<div><b>Puckkastning · 10 min</b><div>${esc(C.puckThrow.reminder)}! 🏒</div></div><span class="pill"></span></div></div>`;
       } else if (e.type === "lunch") {
         const l = lunchEvent(e, teamMatch);
-        if (l) html += `<div class="slot ${s === "now" ? "" : s}"><div class="slot-time"><b>${e.start}</b></div>${l}</div>`;
+        if (l) html += `<div class="slot lunch-slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b></div>${l}</div>`;
       }
     }
 
     app.innerHTML = `<h2 class="section-title">Spelschema <small>${shown} omgångar</small></h2>
+      ${rinkMap()}
+      ${puckBanner(true)}
       <div class="chips no-print" role="toolbar" aria-label="Filtrera">${chips.map(([k, l]) =>
         `<button class="chip" data-filter="${k}" aria-pressed="${f === k}">${C.groups[k] ? `<span class="dot ${k}"></span>` : ""}${esc(l)}</button>`).join("")}</div>
       <p class="muted" style="margin:0 0 14px;font-size:14px">${C.rules.join(" · ")}</p>
-      <div class="timeline">${html || `<div class="card empty">Inga matcher matchar filtret.</div>`}</div>
+      <div class="timeline" id="timeline">${html || `<div class="card empty">Inga matcher matchar filtret.</div>`}</div>
+      <button class="jump-now no-print" id="jump-now" hidden>${ICON.target} Till aktuell omgång</button>
       <p class="no-print" style="text-align:center"><button class="btn ghost" onclick="window.print()">${ICON.print} Skriv ut</button></p>`;
 
     app.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { state.filter = b.dataset.filter; viewSchedule(); }));
+    document.getElementById("jump-now").addEventListener("click", () => scrollToCurrent(true));
 
-    if (st.phase === "live" && !viewSchedule.scrolled) {
+    applyLive();
+    if (!viewSchedule.scrolled) {
       viewSchedule.scrolled = true;
-      const cur = app.querySelector(".slot.now") || app.querySelector(".slot:not(.past)");
-      if (cur) cur.scrollIntoView({ block: "start" });
+      scrollToCurrent(false);
     }
+  }
+
+  // Markerar spelade omgångar (grå), pågående och nästa – körs om ofta utan att bygga om sidan.
+  function applyLive() {
+    const tl = document.getElementById("timeline");
+    if (!tl) return;
+    const st = dayStatus();
+    const slots = [...tl.querySelectorAll(".slot[data-s]")];
+    let nextMarked = false;
+    for (const el of slots) {
+      const s = +el.dataset.s, e = +el.dataset.e;
+      let cls = "";
+      if (st.phase === "after") cls = "past";
+      else if (st.phase === "live") {
+        if (st.min >= s && st.min < e) cls = "now";
+        else if (st.min >= e) cls = "past";
+      }
+      if (!cls && !nextMarked && (st.phase === "live" || st.phase === "morning") && el.classList.contains("round-slot")) { cls = "next"; nextMarked = true; }
+      if (el.classList.contains("lunch-slot") && cls === "now") cls = "";
+      el.classList.toggle("now", cls === "now");
+      el.classList.toggle("past", cls === "past");
+      el.classList.toggle("next", cls === "next");
+      const pill = el.querySelector(".pill");
+      if (pill) {
+        pill.className = "pill" + (cls === "now" ? " live" : cls === "next" ? " nextpill" : cls === "past" ? " done" : "");
+        pill.textContent = cls === "now" ? "Pågår" : cls === "next" ? "Nästa" : cls === "past" ? "Spelad" : "";
+        if (cls === "past" && !el.classList.contains("round-slot")) pill.textContent = "Klar";
+      }
+    }
+    const jump = document.getElementById("jump-now");
+    if (jump) jump.hidden = !(st.phase === "live" || st.phase === "morning");
+  }
+
+  function scrollToCurrent(smooth) {
+    const st = dayStatus();
+    if (!(st.phase === "live" || st.phase === "morning")) return;
+    const tl = document.getElementById("timeline");
+    if (!tl) return;
+    const target = tl.querySelector(".slot.now:not(.lunch-slot)") || tl.querySelector(".slot.next") || tl.querySelector(".slot:not(.past)");
+    if (target) target.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
   }
 
   function bindStars() {
@@ -307,6 +424,7 @@
           <div class="club-head">${avatar(ids[0]).replace('class="av', 'class="av big')}
             <div><h3>${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</h3>
             <div class="club-count"><b>${n}</b> lag · ${games} matcher</div></div></div>
+          ${lockerBadge(club, true)}
           <div class="team-list">${ids.map((id) => `<div class="team-item">
             <a class="name" href="#lag/${id}" style="text-decoration:none">${esc(team(id).team)}<small>${gamesFor(id).length} matcher</small></a>
             <span class="tag ${team(id).group}">${esc(C.groups[team(id).group].short)}</span>
@@ -337,10 +455,10 @@
 
     const items = games.map((g) => ({ at: toMin(g.round.start), html:
       `<div class="card match${g === nextG ? " next" : ""}"><div class="when"><b>${g.round.start}</b><small>${g.round.end}</small></div>
-        <div><div class="meta">Omgång ${g.round.no} · Plan ${g.plan}${g === nextG ? ' · <span class="live">Nästa</span>' : ""}</div>
+        <div><div class="meta">Omgång ${g.round.no} · <span class="plan p${g.plan}">Plan ${g.plan}</span>${g === nextG ? ' · <span class="live">Nästa</span>' : ""}</div>
         <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="muted" style="font-size:13px">mot</span>${teamRow(g.home === id ? g.away : g.home)}</div></div></div>` }));
     if (lunch) items.push({ at: toMin(lunch.start) + 0.5, html:
-      `<div class="event lunch">${ICON.food}<div><b>Lunch ${lunch.start}</b><div class="lunch-list">Tillbaka i hallen ${lunch.back}</div></div></div>` });
+      `<div class="event lunch">${ICON.food}<div><b>Lunch ${lunch.start}</b><div class="lunch-list">${lunch.next ? `Nästa match ${lunch.next}` : "Klara för dagen efter lunchen"}</div></div></div>` });
     items.sort((a, b) => a.at - b.at);
 
     const opponents = [...new Set(games.map((g) => (g.home === id ? g.away : g.home)))];
@@ -350,6 +468,7 @@
       <section class="card team-hero">
         ${avatar(id)}
         <div style="flex:1;min-width:200px"><h2>${esc(t.club)}</h2><div class="muted">${esc(t.team)} · ${esc(C.groups[t.group].name)}</div></div>
+        <div class="actions">${lockerBadge(t.club, true)}</div>
         <div class="actions">
           <button class="btn ${isFav(id) ? "gold" : ""}" data-fav="${id}">${ICON.star} ${isFav(id) ? "Följer" : "Följ laget"}</button>
           <button class="btn ghost" id="ics">${ICON.cal} Lägg till i kalendern</button>
@@ -365,7 +484,7 @@
   }
 
   function viewInfo() {
-    const v = C.venue, k = C.contact, f = C.fee;
+    const v = C.venue, k = C.contact;
     const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
     app.innerHTML = `<div class="stack">
       <h2 class="section-title">Information</h2>
@@ -380,6 +499,7 @@
         </div>
         <p class="note">${ICON.car}<span><b>Parkering:</b> ${esc(v.parking)}</span></p>
       </section>
+      ${puckBanner(false)}
       <div class="grid grid-2">
         <div class="card info-card"><h3>${ICON.shirt} Matchinfo</h3><ul>${li(C.matchInfo)}</ul></div>
         <div class="card info-card"><h3>${ICON.ice} Speltider</h3><ul>${li(C.rules)}
@@ -393,12 +513,9 @@
           <a class="btn ghost" href="mailto:${esc(k.email)}">${ICON.mail} Maila</a></div>
           <p class="muted" style="margin:10px 0 0;font-size:13.5px;word-break:break-all">${esc(k.email)}</p></div>
       </div>
-      <details class="card info-card fee">
-        <summary><h3>${ICON.coin} Avgift & betalning <small class="muted">för lagledare</small></h3></summary>
-        <ul>${li(f.lines)}</ul>
-        <p>${esc(f.payment)}</p>
-        <ul>${li(f.terms)}</ul>
-      </details>
+      <div class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
+        <div class="locker-list">${clubList().map(({ club, ids }) => `<div class="team-item">${avatar(ids[0])}
+          <span class="name">${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</span>${lockerFor(club) ? `<span class="locker-nr">${esc(lockerFor(club))}</span>` : `<span class="locker-nr tbd">Meddelas senare</span>`}</div>`).join("")}</div></div>
       <div class="card info-card"><h3>Tips</h3><ul>
           <li>Följ ditt lag med ★ så markeras era matcher i schemat</li>
           <li>Lägg till lagets matcher i mobilens kalender från lagets sida</li>
@@ -421,7 +538,10 @@
       add(`${id}-r${g.round.no}`, g.round.start, g.round.end, `🏒 ${teamName(id)} – ${teamName(opp)}`, `${C.name} · Omgång ${g.round.no} · Plan ${g.plan}`);
     }
     const l = lunchFor(id);
-    if (l) add(`${id}-lunch`, l.start, l.back, `🍽 Lunch – ${teamName(id)}`, `${C.name} · Tillbaka ${l.back}`);
+    if (l) {
+      const end = l.next || `${String(Math.floor((toMin(l.start) + 30) / 60)).padStart(2, "0")}:${String((toMin(l.start) + 30) % 60).padStart(2, "0")}`;
+      add(`${id}-lunch`, l.start, end, `🍽 Lunch – ${teamName(id)}`, `${C.name} · ${l.next ? `Nästa match ${l.next}` : "Klara för dagen"}`);
+    }
     lines.push("END:VCALENDAR");
     const blob = new Blob([lines.join("\r\n")], { type: "text/calendar" });
     const a = document.createElement("a");
@@ -445,12 +565,24 @@
   }
 
   let lastHash = null;
-  window.addEventListener("hashchange", () => { render(); if (location.hash !== lastHash) window.scrollTo(0, 0); lastHash = location.hash; viewSchedule.scrolled = false; });
+  window.addEventListener("hashchange", () => {
+    if (location.hash !== lastHash) window.scrollTo(0, 0);
+    lastHash = location.hash;
+    viewSchedule.scrolled = false;
+    render();
+  });
   render();
 
   setInterval(tickCountdown, 1000);
-  // Refresh live highlighting every minute on cup day
-  setInterval(() => { if (dayStatus().phase === "live" && !document.querySelector("select:focus")) render(); }, 60000);
+  // Live: schemat uppdateras var 15:e sekund (utan att sidan hoppar), övriga vyer varje minut.
+  let lastMin = -1;
+  setInterval(() => {
+    const st = dayStatus();
+    if (document.getElementById("timeline")) { applyLive(); return; }
+    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus") && !state.editFavs) { lastMin = st.min; render(); }
+  }, 15000);
+  // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyLive(); if (!document.getElementById("timeline")) render(); } });
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
