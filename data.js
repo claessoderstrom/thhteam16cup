@@ -30,7 +30,7 @@ window.CUP = {
   // Puckkastning – lyfts fram på startsidan, i schemat och under info
   puckThrow: {
     title: "Puckkastning",
-    reminder: "Glöm inte att köpa puckor till puckkastningen",
+    reminder: "Glöm inte att köpa puckar till puckkastningen",
   },
 
   // Omklädningsrum per klubb. null = inte bestämt än (visas som "Meddelas senare").
