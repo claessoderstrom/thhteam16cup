@@ -794,6 +794,15 @@
   setTimeout(() => { if (!deferredPrompt && isMobile) showInstall(false); }, 1500);
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
-    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
+    // Ny version publicerad: ladda om sidan en gång automatiskt så att man inte fastnar på en gammal version.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => {
+      r.update();
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update(); });
+    }).catch(() => {});
   }
 })();
