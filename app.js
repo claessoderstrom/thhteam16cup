@@ -440,7 +440,8 @@
             <div class="club-count"><b>${n}</b> lag · ${games} matcher</div></div></div>
           ${lockerBadge(club, true)}
           <div class="team-list">${ids.map((id) => `<div class="team-item">
-            <a class="name" href="#lag/${id}" style="text-decoration:none">${esc(team(id).team)}<small>${gamesFor(id).length} matcher${lunchFor(id) ? ` <span class="lunch-chip">${ICON.food}Lunch ${lunchFor(id).start}</span>` : ""}</small></a>
+            <a class="name" href="#lag/${id}" style="text-decoration:none">${esc(team(id).team)}<small>${gamesFor(id).length} matcher</small></a>
+            ${lunchFor(id) ? `<span class="lunch-chip" title="Lunch">${ICON.food}<span class="lc-word">Lunch </span>${lunchFor(id).start}</span>` : ""}
             <span class="tag ${team(id).group}">${esc(C.groups[team(id).group].short)}</span>
             <button class="star ${isFav(id) ? "on" : ""}" data-fav="${id}" aria-label="Följ ${esc(teamName(id))}" aria-pressed="${isFav(id)}">${ICON.star}</button></div>`).join("")}</div>
         </div>`;

@@ -326,8 +326,11 @@ h2.section-title::after {
 .team-item:hover { border-color: var(--gold); }
 .team-item .name { flex: 1; font-weight: 600; }
 .team-item .name small { display: block; color: var(--muted); font-weight: 500; font-size: 12.5px; }
-.lunch-chip { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 8px 1px 6px; border-radius: 999px;
+.lunch-chip { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px 3px 7px; border-radius: 999px;
   background: #fff1d6; color: #8a4b00; border: 1px solid #f1cf8f; font-weight: 700; font-size: 12px; line-height: 1.5; white-space: nowrap; }
+.club-card .team-item { gap: 8px; }
+.club-card .team-item .name small, .club-card .team-item .tag { white-space: nowrap; }
+@media (max-width: 380px) { .lunch-chip .lc-word { display: none; } .club-card .team-item { gap: 6px; padding: 10px; } }
 .lunch-chip svg { width: 12px; height: 12px; stroke: currentColor; }
 .star { background: none; border: 0; cursor: pointer; color: var(--muted); padding: 4px; }
 .star.on { color: var(--gold); }
