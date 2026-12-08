@@ -49,6 +49,8 @@ window.CUP = {
   // (stats.swehockey.se). Djurgården enligt arrangören (gul/vit). Appen räknar själv ut vilken tröja varje lag
   // ska ha i varje match så att färgerna aldrig krockar och inget lag behöver byta mer än en gång.
   // Tillåtna färger: Röd, Vit, Gul, Grön, Lila, Blå, Svart, Orange, Grå, Ljusblå
+  // Hemmaklubben spelar i sitt primära ställ (rött) i alla matcher om det går – andra lag byter hellre.
+  homeClub: "THH",
   jerseys: {
     "THH": ["Röd", "Vit"],
     "Djurgårdens IF lag 16": ["Gul", "Vit"],

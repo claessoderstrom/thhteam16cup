@@ -125,7 +125,9 @@
           const key = seq.join("");
           if (seen.has(key)) continue; seen.add(key);
           const sw = seq.some((v, i) => i && v !== seq[i - 1]) ? 1 : 0;
-          o.push({ seq, cost: sw * 100 + seq.filter(Boolean).length });
+          // Kostnad: ett byte = 100, en match i sekundär tröja = 1 – för hemmaklubben 1000 (de ska helst alltid ha hemmaställ).
+          const altCost = team(id).club === C.homeClub ? 1000 : 1;
+          o.push({ seq, cost: sw * 100 + seq.filter(Boolean).length * altCost });
         }
         opts[id] = o.sort((x, y) => x.cost - y.cost);
       });
@@ -582,7 +584,7 @@
     const clubName = (club) => (club === "THH" ? "Tyresö Hanviken Hockey" : club);
     app.innerHTML = `<div class="stack">
       <h2 class="section-title">Tröjfärger</h2>
-      <p class="muted" style="margin:-6px 0 0;font-size:14.5px">Tröjplanen är gjord så att två lag aldrig har samma färg i en match, och så att inget lag behöver byta tröja mer än en gång under dagen. Ta med båda tröjorna!</p>
+      <p class="muted" style="margin:-6px 0 0;font-size:14.5px">Tröjplanen är gjord så att två lag aldrig har samma färg i en match, och så att inget lag behöver byta tröja mer än en gång under dagen.${C.homeClub ? ` Som hemmalag spelar ${esc(C.homeClub)} i hemmaställ i alla matcher.` : ""} Ta med båda tröjorna!</p>
 
       <section class="card info-card"><h3>${ICON.shirt} Byten under dagen <small class="muted">${changes.length} lag</small></h3>
         ${changes.length ? `<div class="swap-list">${changes.map((c) => `<a class="swap-item${favs.includes(c.id) ? " mine" : ""}" href="#lag/${c.id}">
