@@ -151,7 +151,7 @@
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     return `<figure class="rink-map card">
-      <svg viewBox="0 0 2200 1260" role="img" aria-label="Karta över isen: Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Entré och kafeteria uppe till höger.">
+      <svg viewBox="0 0 2200 1370" role="img" aria-label="Karta över isen: Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och kafeteria uppe till höger.">
         <defs><pattern id="hatch" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="entrance">
           <path d="M1990 150 L2060 200" class="arrow"/>
@@ -184,11 +184,20 @@
           <g class="plan-label p2"><rect x="1490" y="640" width="360" height="150" rx="75"/><text x="1670" y="745">PLAN 2</text></g>
         </g>
         <rect x="100" y="200" width="2000" height="1020" rx="260" class="boards"/>
+        <g class="benches">
+          <rect x="590" y="1236" width="370" height="104" rx="16" class="bench"/>
+          <text x="775" y="1306">BÅS</text>
+          <rect x="1240" y="1236" width="370" height="104" rx="16" class="bench"/>
+          <text x="1425" y="1306">BÅS</text>
+          <rect x="975" y="1236" width="250" height="118" rx="16" class="speaker"/>
+          <text x="1100" y="1310" class="spk">SPEAKER</text>
+        </g>
       </svg>
       <figcaption>
         <span class="cap"><span class="plan p1">Plan 1</span> vänstra änden</span>
         <span class="cap"><span class="plan p2">Plan 2</span> högra änden</span>
         <span class="cap"><span class="rest-chip">Vilozon</span> mitten – avbytare, ledare &amp; ispersonal</span>
+        <span class="cap"><span class="bench-chip">Bås</span> nedre långsidan, speaker i mitten</span>
         <span class="cap-ent">${ICON.door} Entré &amp; kafeteria uppe till höger</span>
       </figcaption>
     </figure>`;

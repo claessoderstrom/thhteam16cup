@@ -264,6 +264,11 @@ h2.section-title::after {
 .rink-map .blue { fill: #4a78c2; }
 .rink-map .red { fill: #c8102e; }
 .rink-map .crease { fill: #d6ecf7; stroke: #c48a96; stroke-width: 5; }
+.rink-map .bench { fill: #e5e7eb; stroke: #23314d; stroke-width: 8; }
+.rink-map .speaker { fill: #c8102e; stroke: #23314d; stroke-width: 8; }
+.rink-map .benches text { fill: #23314d; font: 900 54px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; letter-spacing: 2px; }
+.rink-map .benches text.spk { fill: #fff; font-size: 46px; letter-spacing: 1px; }
+.bench-chip { display: inline-flex; font-weight: 800; font-size: 12px; letter-spacing: .3px; text-transform: uppercase; color: #23314d; background: #e5e7eb; border: 1.5px solid #23314d; padding: 2px 9px; border-radius: 999px; }
 .rink-map .divider { fill: #23314d; }
 .rink-map .rest-label rect { fill: #6b7280; stroke: #fff; stroke-width: 8; }
 .rink-map .rest-label text { fill: #fff; font: 900 58px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; letter-spacing: 3px; }
