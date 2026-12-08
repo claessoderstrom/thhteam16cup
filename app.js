@@ -103,18 +103,77 @@
     print: `<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>`,
   };
 
+  // ---------- matchtröjor ----------
+  // Räknar ut vilken tröja varje lag har i varje match: färgerna får aldrig krocka, varje lag byter max en gång
+  // under dagen, och i första hand spelar lagen i sin primära tröja.
+  const JERSEY_HEX = { "Röd": "#c8102e", "Vit": "#ffffff", "Gul": "#f6c700", "Grön": "#15803d", "Lila": "#7e3fa6",
+    "Blå": "#1d4ed8", "Svart": "#1a1a1a", "Orange": "#ea6a12", "Grå": "#8a929c", "Ljusblå": "#5aa9e6" };
+  const jerseysOf = (id) => (C.jerseys || {})[team(id).club] || null;
+  const JERSEY = (function plan() {
+    const out = {}; // "omgång|lag" -> { color, alt, change }
+    if (!C.jerseys) return out;
+    for (const grp of Object.keys(C.groups)) {
+      const ids = Object.keys(C.teams).filter((id) => team(id).group === grp && jerseysOf(id));
+      const gs = allGames.filter((g) => ids.includes(g.home) && ids.includes(g.away));
+      const mine = {}; ids.forEach((id) => { mine[id] = gs.filter((g) => g.home === id || g.away === id); });
+      // Möjliga tröjföljder per lag: samma tröja hela dagen, eller ett byte efter k matcher.
+      const opts = {};
+      ids.forEach((id) => {
+        const n = mine[id].length, seen = new Set(), o = [];
+        for (const first of [0, 1]) for (let k = 0; k <= n; k++) {
+          const seq = mine[id].map((_, i) => (i < k ? first : 1 - first));
+          const key = seq.join("");
+          if (seen.has(key)) continue; seen.add(key);
+          const sw = seq.some((v, i) => i && v !== seq[i - 1]) ? 1 : 0;
+          o.push({ seq, cost: sw * 100 + seq.filter(Boolean).length });
+        }
+        opts[id] = o.sort((x, y) => x.cost - y.cost);
+      });
+      const A = {};
+      const colorAt = (id, g) => (A[id] ? jerseysOf(id)[A[id].seq[mine[id].indexOf(g)]] : null);
+      let best = null, bestCost = Infinity;
+      (function rec(i, cost) {
+        if (cost >= bestCost) return;
+        if (i === ids.length) { bestCost = cost; best = { ...A }; return; }
+        const id = ids[i];
+        for (const o of opts[id]) {
+          A[id] = o;
+          if (mine[id].every((g) => { const x = colorAt(g.home, g), y = colorAt(g.away, g); return !x || !y || x !== y; })) rec(i + 1, cost + o.cost);
+          delete A[id];
+        }
+      })(0, 0);
+      if (!best) continue; // går inte att lösa utan fler byten – visa inga tröjor för gruppen
+      for (const id of ids) mine[id].forEach((g, i) => {
+        const v = best[id].seq[i];
+        out[`${g.round.no}|${id}`] = { color: jerseysOf(id)[v], alt: v === 1, change: i > 0 && v !== best[id].seq[i - 1] };
+      });
+    }
+    return out;
+  })();
+  const jerseyFor = (no, id) => JERSEY[`${no}|${id}`] || null;
+  const shirtSvg = (color) => `<svg class="shirt-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c0 2-2 3-4 3S8 5 8 3z" fill="${JERSEY_HEX[color] || "#999"}"/></svg>`;
+  const jerseyChip = (j, withText = true) => (j ? `<span class="jersey${j.color === "Vit" ? " light" : ""}" title="${esc(j.color)} tröja">${shirtSvg(j.color)}${withText ? `<span>${esc(j.color)}</span>` : ""}</span>` : "");
+  function jerseySummary(id) {
+    const games = gamesFor(id).map((g) => ({ g, j: jerseyFor(g.round.no, id) })).filter((x) => x.j);
+    if (!games.length) return "";
+    const ch = games.find((x) => x.j.change);
+    return ch
+      ? `${esc(games[0].j.color.toLowerCase())} tröja till och med omgång ${games[games.indexOf(ch) - 1].g.round.no}, byt till <b>${esc(ch.j.color.toLowerCase())}</b> inför omgång ${ch.g.round.no} (${ch.g.round.start})`
+      : `${esc(games[0].j.color.toLowerCase())} tröja hela dagen`;
+  }
+
   // ---------- components ----------
-  function teamRow(id) {
+  function teamRow(id, jersey) {
     const t = team(id);
     const mine = isFav(id) ? " mine" : "";
-    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}<small>${esc(t.team)}</small></span></a>`;
+    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}<small>${esc(t.team)}</small></span>${jersey ? jerseyChip(jersey, false) : ""}</a>`;
   }
 
   function gameCard(g) {
     const mine = isFav(g.home) || isFav(g.away) ? " mine" : "";
     return `<div class="game${mine}">
       <div class="game-top"><span class="plan p${g.plan}">Plan ${g.plan}</span><span class="tag ${g.group}">${esc(C.groups[g.group].short)}</span></div>
-      <div class="vs">${teamRow(g.home)}${teamRow(g.away)}</div>
+      <div class="vs">${teamRow(g.home, jerseyFor(g.round.no, g.home))}${teamRow(g.away, jerseyFor(g.round.no, g.away))}</div>
     </div>`;
   }
 
@@ -468,10 +527,15 @@
     const lunch = lunchFor(id);
     const nextG = st.phase === "live" || st.phase === "morning" ? games.find((g) => evEnd(g.round) > st.min) : null;
 
-    const items = games.map((g) => ({ at: toMin(g.round.start), html:
+    const items = games.map((g) => {
+      const opp = g.home === id ? g.away : g.home;
+      const j = jerseyFor(g.round.no, id);
+      return { at: toMin(g.round.start), html:
       `<div class="card match${g === nextG ? " next" : ""}"><div class="when"><b>${g.round.start}</b><small>${g.round.end}</small></div>
-        <div><div class="meta">Omgång ${g.round.no} · <span class="plan p${g.plan}">Plan ${g.plan}</span>${g === nextG ? ' · <span class="live">Nästa</span>' : ""}</div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="muted" style="font-size:13px">mot</span>${teamRow(g.home === id ? g.away : g.home)}</div></div></div>` }));
+        <div style="flex:1;min-width:0"><div class="meta">Omgång ${g.round.no} · <span class="plan p${g.plan}">Plan ${g.plan}</span>${j ? ` · ${jerseyChip(j)}` : ""}${g === nextG ? ' · <span class="live">Nästa</span>' : ""}</div>
+        ${j && j.change ? `<div class="jersey-change">${shirtSvg(j.color)}<span>Byt till <b>${esc(j.color.toLowerCase())} tröja</b> inför den här matchen!</span></div>` : ""}
+        <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="muted" style="font-size:13px">mot</span>${teamRow(opp, jerseyFor(g.round.no, opp))}</div></div></div>` };
+    });
     if (lunch) items.push({ at: toMin(lunch.start) + 0.5, html:
       `<div class="event lunch">${ICON.food}<div><b>Lunch ${lunch.start}</b><div class="lunch-list">${lunch.next ? `Nästa match ${lunch.next}` : "Klara för dagen efter lunchen"}</div></div></div>` });
     items.sort((a, b) => a.at - b.at);
@@ -482,7 +546,8 @@
       <a href="#klubbar" class="btn ghost no-print" style="padding:8px 14px">${ICON.back} Alla klubbar</a>
       <section class="card team-hero">
         ${avatar(id)}
-        <div style="flex:1;min-width:200px"><h2>${esc(t.club)}</h2><div class="muted">${esc(t.team)} · ${esc(C.groups[t.group].name)}</div></div>
+        <div style="flex:1;min-width:200px"><h2>${esc(t.club)}</h2><div class="muted">${esc(t.team)} · ${esc(C.groups[t.group].name)}</div>
+          ${jerseySummary(id) ? `<div class="jersey-plan">${ICON.shirt}<span>Matchtröja: ${jerseySummary(id)}</span></div>` : ""}</div>
         <div class="actions">${lockerBadge(t.club, true)}</div>
         <div class="actions">
           <button class="btn ${isFav(id) ? "gold" : ""}" data-fav="${id}">${ICON.star} ${isFav(id) ? "Följer" : "Följ laget"}</button>
@@ -528,6 +593,10 @@
           <a class="btn ghost" href="mailto:${esc(k.email)}">${ICON.mail} Maila</a></div>
           <p class="muted" style="margin:10px 0 0;font-size:13.5px;word-break:break-all">${esc(k.email)}</p></div>
       </div>
+      ${C.jerseys ? `<div class="card info-card"><h3>${ICON.shirt} Matchtröjor</h3>
+        <p class="muted" style="margin:0 0 12px;font-size:14px">Appen har gjort en tröjplan så att inga lag har samma färg i en match och inget lag behöver byta tröja mer än en gång. Se vilken tröja ni har i varje match på lagets sida och i schemat.</p>
+        <div class="locker-list">${clubList().map(({ club, ids }) => `<div class="team-item">${avatar(ids[0])}
+          <span class="name">${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</span>${(C.jerseys[club] || []).map((c) => jerseyChip({ color: c })).join("")}</div>`).join("")}</div></div>` : ""}
       <div class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
         <div class="locker-list">${clubList().map(({ club, ids }) => `<div class="team-item">${avatar(ids[0])}
           <span class="name">${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</span>${lockerFor(club) ? `<span class="locker-nr">${esc(lockerFor(club))}</span>` : `<span class="locker-nr tbd">Meddelas senare</span>`}</div>`).join("")}</div></div>
@@ -551,7 +620,7 @@
       `DTSTART:${ymd}T${hm(start)}`, `DTEND:${ymd}T${hm(end)}`, `SUMMARY:${summary}`, `DESCRIPTION:${desc}`, "END:VEVENT");
     for (const g of gamesFor(id)) {
       const opp = g.home === id ? g.away : g.home;
-      add(`${id}-r${g.round.no}`, g.round.start, g.round.end, `🏒 ${teamName(id)} – ${teamName(opp)}`, `${C.name} · Omgång ${g.round.no} · Plan ${g.plan}`);
+      add(`${id}-r${g.round.no}`, g.round.start, g.round.end, `🏒 ${teamName(id)} – ${teamName(opp)}`, `${C.name} · Omgång ${g.round.no} · Plan ${g.plan}${jerseyFor(g.round.no, id) ? ` · ${jerseyFor(g.round.no, id).color} tröja` : ""}`);
     }
     const l = lunchFor(id);
     if (l) {

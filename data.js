@@ -45,6 +45,21 @@ window.CUP = {
     "Väsby Hockey": null,
   },
 
+  // Matchtröjor per klubb: [primär, sekundär]. Källa: klubbarnas registrerade färger hos Svenska Ishockeyförbundet
+  // (stats.swehockey.se). Djurgården enligt arrangören (gul/vit). Appen räknar själv ut vilken tröja varje lag
+  // ska ha i varje match så att färgerna aldrig krockar och inget lag behöver byta mer än en gång.
+  // Tillåtna färger: Röd, Vit, Gul, Grön, Lila, Blå, Svart, Orange, Grå, Ljusblå
+  jerseys: {
+    "THH": ["Röd", "Vit"],
+    "Djurgårdens IF lag 16": ["Gul", "Vit"],
+    "FOC Farsta": ["Blå", "Vit"],
+    "Haninge Anchors": ["Lila", "Vit"],
+    "Järna SK": ["Röd", "Vit"],
+    "Vallentuna Hockey": ["Röd", "Vit"],
+    "Viggbyholm": ["Röd", "Vit"],
+    "Väsby Hockey": ["Grön", "Vit"],
+  },
+
   rules: [
     "Lätt/Medel: 2 × 8 min",
     "Svår: 2 × 12 min (längre speltid pga färre lag, dvs färre matcher)",

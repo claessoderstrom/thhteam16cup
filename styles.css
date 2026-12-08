@@ -425,3 +425,14 @@ h2.section-title::after {
 .ico-chip svg { width: 18px; height: 18px; }
 @media (min-width: 860px) { .install-sheet { bottom: 24px; left: auto; right: 24px; } }
 @media print { .install-sheet { display: none !important; } }
+
+/* Matchtröjor */
+.shirt-ico { width: 18px; height: 18px; flex: none; stroke: #1f2937; stroke-width: 1.4; stroke-linejoin: round; }
+.jersey { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--ink, #1f2937); white-space: nowrap; }
+.team-row .jersey { margin-left: auto; padding-left: 6px; }
+.team-row .jersey .shirt-ico { width: 24px; height: 24px; }
+.locker-list .jersey { margin-left: 8px; }
+.jersey-change { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 7px 10px; border-radius: 10px;
+  background: #fff1d6; border: 1px solid #f1cf8f; color: #8a4b00; font-size: 13.5px; }
+.jersey-plan { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; }
+.jersey-plan svg { width: 16px; height: 16px; flex: none; }
