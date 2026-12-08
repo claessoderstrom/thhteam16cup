@@ -6,7 +6,6 @@
   const FAV_KEY = "thhcup.favs";
   const state = { filter: "all" };
 
-  document.getElementById("foot-info").href = C.infoUrl;
 
   // ---------- helpers ----------
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -519,10 +518,11 @@
       <div class="card info-card"><h3>Tips</h3><ul>
           <li>Följ ditt lag med ★ så markeras era matcher i schemat</li>
           <li>Lägg till lagets matcher i mobilens kalender från lagets sida</li>
-          <li>Spara appen på hemskärmen: <em>Dela → Lägg till på hemskärmen</em></li></ul></div>
-      <p style="text-align:center;margin:4px 0 0">Vi ser fram emot en rolig och fartfylld hockeydag tillsammans! 🏒<br>
-        <a class="muted" style="font-size:13.5px" href="${esc(C.infoUrl)}" target="_blank" rel="noopener">Cupens Sway-sida ↗</a></p>
+          <li>Spara appen på hemskärmen: <button class="linkbtn" id="install-again">Visa hur</button></li></ul></div>
+      <p style="text-align:center;margin:4px 0 0">Vi ser fram emot en rolig och fartfylld hockeydag tillsammans! 🏒</p>
     </div>`;
+    const again = document.getElementById("install-again");
+    if (again) again.addEventListener("click", () => showInstall(true));
   }
 
   // ---------- calendar export ----------
@@ -583,6 +583,79 @@
   }, 15000);
   // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyLive(); if (!document.getElementById("timeline")) render(); } });
+
+  // ---------- lägg till på hemskärmen ----------
+  const INSTALL_KEY = "thhcup.installDismissed";
+  let deferredPrompt = null;
+  const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const ua = navigator.userAgent;
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isMobile = isIOS || /android/i.test(ua);
+  const shareIcon = `<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`;
+  const plusIcon = `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>`;
+  const dotsIcon = `<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>`;
+
+  function dismissedRecently() {
+    try { const t = +localStorage.getItem(INSTALL_KEY); return t && Date.now() - t < 3 * 864e5; } catch (e) { return false; }
+  }
+  function closeInstall(remember) {
+    const el = document.getElementById("install-sheet");
+    if (el) el.remove();
+    if (remember) try { localStorage.setItem(INSTALL_KEY, String(Date.now())); } catch (e) {}
+  }
+  function showInstall(force) {
+    if (isStandalone()) { if (force) alert("Appen är redan installerad på din hemskärm. 👍"); return; }
+    if (!force && dismissedRecently()) return;
+    if (!deferredPrompt && !isMobile && !force) return; // dator utan installationsstöd: visa inget
+    closeInstall(false);
+    let body;
+    if (deferredPrompt) {
+      body = `<p>Få cupen som en app på hemskärmen – snabbt att öppna och fungerar även med dålig täckning i hallen.</p>
+        <div class="btn-row"><button class="btn" id="install-yes">${plusIcon} Lägg till på hemskärmen</button><button class="btn ghost" id="install-no">Inte nu</button></div>`;
+    } else if (isIOS) {
+      body = `<p>Lägg cupen som en app på hemskärmen – snabbt att öppna och fungerar även med dålig täckning i hallen.</p>
+        <ol class="install-steps">
+          <li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> ${/CriOS|FxiOS|EdgiOS/.test(ua) ? "(i adressfältet eller menyn)" : "längst ner i Safari"}</li>
+          <li>Välj <b>Lägg till på hemskärmen</b> <span class="ico-chip">${plusIcon}</span></li>
+          <li>Tryck på <b>Lägg till</b> uppe till höger</li>
+        </ol>
+        <div class="btn-row"><button class="btn ghost" id="install-no">Inte nu</button></div>`;
+    } else {
+      body = `<p>Lägg cupen som en app på hemskärmen – snabbt att öppna och fungerar även med dålig täckning i hallen.</p>
+        <ol class="install-steps">
+          <li>Öppna webbläsarens meny <span class="ico-chip">${dotsIcon}</span></li>
+          <li>Välj <b>Lägg till på startskärmen</b> eller <b>Installera app</b></li>
+        </ol>
+        <div class="btn-row"><button class="btn ghost" id="install-no">Inte nu</button></div>`;
+    }
+    const el = document.createElement("div");
+    el.id = "install-sheet";
+    el.className = "install-sheet" + (isIOS && !deferredPrompt ? " ios" : "");
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", "Lägg till på hemskärmen");
+    el.innerHTML = `<button class="install-x" id="install-x" aria-label="Stäng">×</button>
+      <div class="install-head"><img src="assets/icon-192.png" alt=""><div><b>THH Team 16 Cup</b><small>Lägg till på hemskärmen</small></div></div>${body}`;
+    document.body.appendChild(el);
+    document.getElementById("install-x").addEventListener("click", () => closeInstall(true));
+    const no = document.getElementById("install-no");
+    if (no) no.addEventListener("click", () => closeInstall(true));
+    const yes = document.getElementById("install-yes");
+    if (yes) yes.addEventListener("click", async () => {
+      const p = deferredPrompt; deferredPrompt = null;
+      closeInstall(false);
+      if (!p) return;
+      p.prompt();
+      try { const r = await p.userChoice; if (r && r.outcome === "dismissed") closeInstall(true); } catch (e) {}
+    });
+  }
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    showInstall(false);
+  });
+  window.addEventListener("appinstalled", () => { deferredPrompt = null; closeInstall(true); });
+  // iPhone/iPad och andra mobiler utan installationsknapp: visa instruktioner efter en kort stund
+  setTimeout(() => { if (!deferredPrompt && isMobile) showInstall(false); }, 1500);
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});

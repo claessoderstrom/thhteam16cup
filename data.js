@@ -4,7 +4,6 @@
 window.CUP = {
   name: "THH Team 16 Cup",
   date: "2027-01-09", // lördag 9 januari 2027
-  infoUrl: "https://sway.cloud.microsoft/jJUwZgTWDhZBV3FE?ref=Link",
   venue: {
     name: "Fontanahallen",
     address: "Skolvägen 33, 135 55 Tyresö",
