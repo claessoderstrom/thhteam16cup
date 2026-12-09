@@ -843,14 +843,14 @@
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Kontrollerar…" : "Koppla"}</button></form>${status}</section>`;
     return `<section class="card info-card funk-msg"><h3>📣 Meddelanden till alla i appen</h3>
       <form id="msg-form" class="funk-form col">
-        <textarea class="select" name="text" rows="3" maxlength="240" placeholder="T.ex. Omgång 7 startar ca 10 min senare än planerat." required></textarea>
+        <textarea class="select" name="text" rows="3" maxlength="240" placeholder="T.ex. Puckkastningen börjar kl 14:57 – glöm inte att köpa puckar! 🏒" required></textarea>
         <div class="funk-level"><label><input type="radio" name="level" value="info" checked> 📣 Information</label><label><input type="radio" name="level" value="viktigt"> ⚠️ Viktigt</label></div>
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Publicerar…" : "Publicera"}</button>
       </form>${status}
       <div class="funk-list" style="margin-top:12px">${messages.length ? messages.map((m) => `<div class="funk-row msg-row${m.level === "viktigt" ? " urgent" : ""}">
         <span class="funk-team"><span><b>${msgLabel(m)} · kl ${clock(m.time)}</b><small>${esc(m.text)}</small></span></span>
         <button class="btn ghost" data-del="${esc(m.id)}" ${funk.busy ? "disabled" : ""}>Ta bort</button></div>`).join("") : `<p class="muted" style="margin:0">Inga meddelanden publicerade just nu.</p>`}</div>
-      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter.</p></section>`;
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter. Ligger schemat före eller efter? Använd <b>Tidsjustering av schemat</b> ovan – då flyttas tiderna i appen automatiskt.</p></section>`;
   }
   function bindFunkMessages() {
     const run = async (fn, okText) => {
