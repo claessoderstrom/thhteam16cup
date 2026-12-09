@@ -1014,6 +1014,8 @@
           <span class="funk-actions">${x.phone ? `<a class="btn ghost" href="tel:${esc(x.phone.replace(/[^+\d]/g, ""))}">${ICON.phone} ${esc(x.phone)}</a>` : ""}${x.email ? `<a class="btn ghost" href="mailto:${esc(x.email)}">${ICON.mail} ${esc(x.email)}</a>` : ""}</span></div>`).join("")}</div></section>` : ""}
 
       ${(D.notes || []).length ? `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
+      <section class="card info-card"><h3>${ICON.print} Skyltar att skriva ut</h3>
+        <div class="btn-row"><a class="btn ghost" href="#skylt-hyllan">${ICON.print} Hyllan – endast ledare</a><a class="btn ghost" href="#affisch">${ICON.print} Affisch med QR-kod</a></div></section>
       ${funk.token ? `<details class="funk-admin"><summary>Administratör</summary>
         <p>Byt GitHub-nyckeln bara om den har gått ut eller om repot har flyttats. Meddelanden kan inte publiceras förrän en ny nyckel är inlagd.</p>
         <button class="btn ghost" id="token-reset">Byt GitHub-nyckel</button></details>` : ""}
@@ -1063,6 +1065,34 @@
         </div>
       </div></div>`;
     fillQR();
+  }
+
+  // Skylt vid trappan upp till hyllan (A4 liggande)
+  function viewSignShelf() {
+    const child = `<svg class="sign-ico" viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="54" fill="#fff" stroke="#c8102e" stroke-width="10"/>
+      <path d="M28 96h18V84h14V72h14V60h18v36z" fill="#17181c"/>
+      <circle cx="43" cy="47" r="7.5" fill="#17181c"/>
+      <g fill="none" stroke="#17181c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M44 57l2 16"/><path d="M46 73l8 3v8"/><path d="M46 73l-6 12v10"/><path d="M45 61l9 7"/><path d="M45 61l-8 8"/></g>
+      <path d="M22 98 98 22" stroke="#c8102e" stroke-width="10" stroke-linecap="round"/></svg>`;
+    app.innerHTML = `<div class="poster-wrap">
+      <p class="no-print poster-tools"><a class="btn ghost" href="#funk">${ICON.back} Tillbaka</a><button class="btn" onclick="window.print()">${ICON.print} Skriv ut skylten</button></p>
+      <p class="no-print muted" style="text-align:center;font-size:13.5px;margin:-4px 0 14px">Skrivs ut på A4 liggande.</p>
+      <div class="sign">
+        <div class="sign-stripes"></div>
+        <div class="sign-body">
+          <div class="sign-left">${child}</div>
+          <div class="sign-text">
+            <p class="sign-kicker">Hyllan · Ledarfika</p>
+            <h1>Endast för ledare</h1>
+            <p class="sign-main">Barn får inte gå upp i trappan.</p>
+            <p class="sign-sub">Här uppe bjuder vi ledarna på kaffe och kaka ☕ Tack för att ni hjälper oss att hålla trappan fri – det är för allas säkerhet!</p>
+          </div>
+        </div>
+        <div class="sign-foot"><img src="assets/logo.png" alt=""><span>THH Team 16 Cup · Tyresö Hanviken Hockey</span></div>
+        <div class="sign-stripes"></div>
+      </div></div>`;
   }
 
   function viewInfo() {
@@ -1187,6 +1217,7 @@
     else if (view === "trojor" && C.jerseys) viewJerseys();
     else if (view === "funk") viewFunk();
     else if (view === "affisch") viewPoster();
+    else if (view === "skylt-hyllan") viewSignShelf();
     else viewHome();
   }
 
