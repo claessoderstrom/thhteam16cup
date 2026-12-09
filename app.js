@@ -675,6 +675,7 @@
       </div>`;
       document.getElementById("funk-form").addEventListener("submit", async (ev) => {
         ev.preventDefault();
+        if (document.activeElement) document.activeElement.blur();
         const fd = new FormData(ev.target);
         funk.busy = true; funk.error = ""; render();
         try { await funkLogin(fd.get("email"), fd.get("password"), !!fd.get("remember")); }

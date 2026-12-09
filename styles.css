@@ -504,3 +504,5 @@ h2.section-title::after {
 .funk-actions .btn { padding: 6px 12px; font-size: 13px; word-break: break-all; }
 @media (prefers-color-scheme: dark) { .funk-allergy { background: rgba(241,207,143,.12); color: #f1cf8f; border-color: rgba(241,207,143,.35); } }
 .funk-row.wrap .funk-team { flex: 1 1 100%; }
+/* iPhone zoomar in på fält med text mindre än 16px – undvik det */
+input, select, textarea, .select { font-size: 16px; }
