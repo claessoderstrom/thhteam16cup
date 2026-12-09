@@ -1053,7 +1053,7 @@
         <div class="poster-qr" data-qr="${esc(url)}"></div>
         <p class="poster-cta">Skanna med mobilkameran</p>
         <p class="poster-what">Spelschema · Tröjfärger · Lunch · Omklädningsrum · Info</p>
-        <p class="poster-url">${esc(url.replace(/^https?:\/\//, ""))}</p>
+        <p class="poster-url"><a href="${esc(url)}">${esc(url)}</a></p>
         <p class="poster-tip">Tips: spara appen på hemskärmen så har du den nära till hands hela dagen</p>
         <div class="poster-stripes"></div>
       </div></div>`;
