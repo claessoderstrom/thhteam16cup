@@ -16,7 +16,7 @@
 
   const CLUB_COLORS = {
     "Väsby Hockey": "#e2a400",
-    "Djurgårdens IF lag 16": "#1c3f8f",
+    "Djurgårdens IF": "#1c3f8f",
     "Haninge Anchors": "#0e6e84",
     "Vallentuna Hockey": "#0b7a3e",
     "Järna SK": "#6c2a8c",
@@ -24,7 +24,7 @@
     "Viggbyholm": "#2b2b2b",
   };
   const CLUB_ABBR = {
-    "Väsby Hockey": "VÄS", "Djurgårdens IF lag 16": "DIF", "Haninge Anchors": "HAN", "Vallentuna Hockey": "VAL",
+    "Väsby Hockey": "VÄS", "Djurgårdens IF": "DIF", "Haninge Anchors": "HAN", "Vallentuna Hockey": "VAL",
     "Järna SK": "JSK", "FOC Farsta": "FOC", "Viggbyholm": "VIG",
   };
   const initials = (club) => CLUB_ABBR[club] || club.slice(0, 3).toUpperCase();

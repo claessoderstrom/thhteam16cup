@@ -51,7 +51,7 @@ window.CUP = {
   // Omklädningsrum per klubb. null = inte bestämt än (visas som "Meddelas senare").
   lockerRooms: {
     "THH": "10",
-    "Djurgårdens IF lag 16": null,
+    "Djurgårdens IF": null,
     "FOC Farsta": null,
     "Haninge Anchors": null,
     "Järna SK": null,
@@ -68,7 +68,7 @@ window.CUP = {
   homeClub: "THH",
   jerseys: {
     "THH": ["Röd", "Vit"],
-    "Djurgårdens IF lag 16": ["Gul", "Vit"],
+    "Djurgårdens IF": ["Gul", "Vit"],
     "FOC Farsta": ["Blå", "Vit"],
     "Haninge Anchors": ["Lila", "Vit"],
     "Järna SK": ["Röd", "Vit"],
@@ -94,7 +94,7 @@ window.CUP = {
   clubLogos: {
     "THH": "assets/logo.png",
     "Väsby Hockey": "assets/clubs/vasby.svg",
-    "Djurgårdens IF lag 16": "assets/clubs/dif.svg",
+    "Djurgårdens IF": "assets/clubs/dif.svg",
     "Haninge Anchors": "assets/clubs/haninge.svg",
     "Vallentuna Hockey": "assets/clubs/vallentuna.svg",
     "Viggbyholm": "assets/clubs/viggbyholm.svg",
@@ -105,7 +105,7 @@ window.CUP = {
   // id: { club, team, group }
   teams: {
     "vasby1":      { club: "Väsby Hockey",          team: "Lag 1", group: "A" },
-    "dif1":        { club: "Djurgårdens IF lag 16", team: "Lag 1", group: "A" },
+    "dif1":        { club: "Djurgårdens IF", team: "Lag 1", group: "A" },
     "haninge1":    { club: "Haninge Anchors",       team: "Lag 1", group: "A" },
     "vallentuna2": { club: "Vallentuna Hockey",     team: "Lag 2", group: "A" },
     "thh2":        { club: "THH",                   team: "Lag 2", group: "A" },
