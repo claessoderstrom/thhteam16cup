@@ -588,7 +588,7 @@
         <div class="actions">
           <button class="btn ${isFav(id) ? "gold" : ""}" data-fav="${id}">${ICON.star} ${isFav(id) ? "Följer" : "Följ laget"}</button>
           <button class="btn ghost" id="ics">${ICON.cal} Lägg till i kalendern</button>
-          <small class="muted cal-note">Med påminnelse 30 min före varje match</small>
+          <small class="muted cal-note">Med påminnelse 30 min före varje match. Om schemat justeras under dagen visas de nya tiderna i appen – kalendern visar ursprungliga tider.</small>
         </div>
       </section>
       <section><h2 class="section-title">Matcher <small>${games.length} st · ${t.group === "C" ? "2 × 12 min" : "2 × 8 min"}</small></h2>
