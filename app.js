@@ -357,7 +357,7 @@
         <div class="card cta"><div><h3>${ICON.pin} ${esc(C.venue.name)}</h3><p class="muted" style="margin:4px 0 0">${esc(C.venue.address)} · gratis parkering</p></div>
           <div class="btn-row"><a class="btn gold" href="${esc(C.venue.googleMaps)}" target="_blank" rel="noopener">Google Maps</a><a class="btn ghost" href="${esc(C.venue.appleMaps)}" target="_blank" rel="noopener">Apple Kartor</a></div></div>
       </section>
-      <a class="card cta" href="#info" style="text-decoration:none"><div><h3>Bra att veta</h3><p class="muted" style="margin:4px 0 0">Omklädningsrum, matchtröjor, mat & kafeteria och kontakt</p></div><span class="btn ghost">Info →</span></a>
+      <a class="card cta" href="#info" style="text-decoration:none"><div><h3>Bra att veta</h3><p class="muted" style="margin:4px 0 0">Samling 08:00, ledargenomgång 08:15, omklädningsrum, mat &amp; kontakt</p></div><span class="btn ghost">Info →</span></a>
     </div>`;
 
     const pick = document.getElementById("pick");
@@ -761,7 +761,7 @@
 
       <section class="card info-card"><h3>${ICON.cal} Hålltider</h3>
         <div class="funk-times">
-          ${[{ t: C.schedule[0].start, h: `<b>${C.schedule[0].start}</b><span>Första nedsläpp</span>` }]
+          ${(C.morning || []).map((m) => ({ t: m.time, h: `<b>${esc(m.time)}</b><span>${esc(m.title)}</span>` })).concat([{ t: C.schedule[0].start, h: `<b>${C.schedule[0].start}</b><span>Första nedsläpp</span>` }])
             .concat(times.map((e) => ({ t: e.start, h: `<b>${e.start}–${e.end}</b><span>${e.type === "puck" ? "Puckkastning" : "Spolning"}</span>` })))
             .concat(lunches.map((l) => ({ t: l.start, h: `<b>${l.start}</b><span>Lunch, ${l.teams.length} lag</span>` })))
             .concat([{ t: rounds[rounds.length - 1].end, h: `<b>${rounds[rounds.length - 1].end}</b><span>Sista matchen slut</span>` }])
@@ -795,6 +795,9 @@
         </div>
         <p class="note">${ICON.car}<span><b>Parkering:</b> ${esc(v.parking)}</span></p>
       </section>
+      ${(C.morning || []).length ? `<section class="card info-card morning"><h3>${ICON.cal} Samling på morgonen</h3>
+        <div class="morning-list">${C.morning.map((m) => `<div class="morning-item"><span class="mtime">${esc(m.time)}</span><div><b>${esc(m.title)}</b><div>${esc(m.text)}</div>${m.where ? `<p class="note">${ICON.pin}<span>${esc(m.where)}</span></p>` : ""}</div></div>`).join("")}</div>
+      </section>` : ""}
       ${puckBanner(false)}
       <div class="grid grid-2">
         <div class="card info-card"><h3>${ICON.shirt} Matchinfo</h3><ul>${li(C.matchInfo)}</ul></div>

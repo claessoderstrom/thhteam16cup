@@ -506,3 +506,7 @@ h2.section-title::after {
 .funk-row.wrap .funk-team { flex: 1 1 100%; }
 /* iPhone zoomar in på fält med text mindre än 16px – undvik det */
 input, select, textarea, .select { font-size: 16px; }
+.morning-list { display: grid; gap: 12px; }
+.morning-item { display: flex; gap: 14px; align-items: flex-start; }
+.mtime { flex: none; background: var(--red); color: #fff; font-weight: 800; border-radius: 10px; padding: 6px 10px; font-size: 16px; }
+.morning-item .note { margin: 8px 0 0; }

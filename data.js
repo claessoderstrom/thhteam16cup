@@ -27,6 +27,12 @@ window.CUP = {
     "Lunch och mellanmål ingår till spelare och ledare.",
     "Kafeteria finns i ishallen med försäljning av mat, dryck och annat tilltugg.",
   ],
+  // Samling och ledargenomgång på morgonen – visas under Info (och i funktionärsdelens hålltider)
+  morning: [
+    { time: "08:00", title: "Samling för alla lag", text: "Alla lag samlas i Fontanahallen." },
+    { time: "08:15", title: "Ledargenomgång", text: "Minst en ledare per klubb är med på en genomgång av dagen i föreningslokalen.",
+      where: "Föreningslokalen: gå förbi alla omklädningsrum, ta trappan upp och sedan första dörren till vänster." },
+  ],
   // Puckkastning – lyfts fram på startsidan, i schemat och under info
   puckThrow: {
     title: "Puckkastning",
