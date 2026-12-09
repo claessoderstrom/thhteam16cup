@@ -89,6 +89,7 @@ window.CUP = {
   rules: [
     "Lätt/Medel: 2 × 8 min",
     "Svår: 2 × 12 min (längre speltid pga färre lag, dvs färre matcher)",
+    "Rullande speltid – klockan stoppas inte, med 1 minuts paus mellan perioderna",
     "Spolning efter var 3:e omgång (15 min)",
   ],
 

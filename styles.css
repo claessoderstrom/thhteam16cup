@@ -552,3 +552,36 @@ input, select, textarea, .select { font-size: 16px; }
 .funk-admin summary { cursor: pointer; font-weight: 600; }
 .funk-admin p { margin: 8px 0 10px; }
 .funk-admin .btn { padding: 7px 14px; font-size: 13.5px; }
+
+/* Dela appen / QR / affisch */
+.cal-note { display: block; width: 100%; font-size: 12.5px; margin-top: -2px; }
+.share-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.share-qr { width: 132px; height: 132px; flex: none; background: #fff; border-radius: 12px; padding: 6px; border: 1px solid var(--line); }
+.share-qr svg, .poster-qr svg { width: 100%; height: 100%; display: block; }
+.share-qr svg, .poster-qr svg, .share-qr svg *, .poster-qr svg * { stroke: none; }
+.share-row > div:last-child { flex: 1 1 200px; }
+.poster-tools { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.poster { max-width: 640px; margin: 0 auto; background: #fff; color: #17181c; border-radius: 18px; padding: 0 28px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.08); overflow: hidden; }
+.poster-stripes { height: 14px; margin: 0 -28px; background: linear-gradient(#c8102e 0 35%, #fff 35% 50%, #17181c 50% 65%, #fff 65% 75%, #c8102e 75%); }
+.poster-logo { width: 120px; margin: 26px auto 6px; display: block; }
+.poster h1 { font-size: 44px; margin: 0; line-height: 1.05; }
+.poster h1 em { color: #c8102e; font-style: normal; }
+.poster-date { font-size: 20px; font-weight: 700; margin: 8px 0 18px; }
+.poster-qr { width: 300px; height: 300px; margin: 0 auto; }
+.poster-cta { font-size: 26px; font-weight: 800; margin: 14px 0 4px; }
+.poster-what { font-size: 17px; margin: 0 0 10px; color: #444; }
+.poster-url { font-size: 15px; font-weight: 700; color: #c8102e; margin: 0 0 6px; word-break: break-all; }
+.poster-tip { font-size: 14px; color: #666; margin: 0 0 22px; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .msgbar, .foot-stripes, .install-sheet { display: none !important; }
+  .poster { box-shadow: none; max-width: none; border-radius: 0; }
+  .poster-qr { width: 105mm; height: 105mm; }
+  .poster h1 { font-size: 40pt; }
+  .poster-logo { width: 38mm; }
+  .poster-stripes, .poster h1 em, .poster-url { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.share-qr, .poster-qr { position: relative; }
+.qr-logo { position: absolute; left: 50%; top: 50%; width: 22%; height: 22%; transform: translate(-50%, -50%); background: #fff; border-radius: 22%; display: grid; place-items: center; padding: 2.5%; box-sizing: border-box; }
+.qr-logo img { width: 100%; height: 100%; object-fit: contain; }
+@media print { .qr-logo { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

@@ -564,6 +564,7 @@
         <div class="actions">
           <button class="btn ${isFav(id) ? "gold" : ""}" data-fav="${id}">${ICON.star} ${isFav(id) ? "Följer" : "Följ laget"}</button>
           <button class="btn ghost" id="ics">${ICON.cal} Lägg till i kalendern</button>
+          <small class="muted cal-note">Med påminnelse 30 min före varje match</small>
         </div>
       </section>
       <section><h2 class="section-title">Matcher <small>${games.length} st · ${t.group === "C" ? "2 × 12 min" : "2 × 8 min"}</small></h2>
@@ -947,6 +948,42 @@
     bindFunkMessages();
   }
 
+  // ---------- QR-kod och affisch ----------
+  const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, "");
+  function loadQR() {
+    if (window.qrcode) return Promise.resolve();
+    return new Promise((ok, fail) => { const sc = document.createElement("script"); sc.src = "assets/vendor/qrcode.js"; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
+  }
+  async function fillQR(root = app) {
+    const els = root.querySelectorAll("[data-qr]");
+    if (!els.length) return;
+    try { await loadQR(); } catch (e) { return; }
+    els.forEach((el) => {
+      // Högsta felkorrigering (H, ~30 %) så att THH-loggan i mitten inte gör koden oläslig.
+      const q = window.qrcode(0, "H"); q.addData(el.dataset.qr); q.make();
+      el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) + `<span class="qr-logo"><img src="assets/logo.png" alt=""></span>`;
+      const svg = el.querySelector("svg"); if (svg) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR-kod till appen"); }
+    });
+  }
+  function viewPoster() {
+    const url = appUrl();
+    app.innerHTML = `<div class="poster-wrap">
+      <p class="no-print poster-tools"><a class="btn ghost" href="#info">${ICON.back} Tillbaka</a><button class="btn" onclick="window.print()">${ICON.print} Skriv ut affischen</button></p>
+      <div class="poster">
+        <div class="poster-stripes"></div>
+        <img class="poster-logo" src="assets/logo.png" alt="Tyresö Hanviken Hockey">
+        <h1>THH Team 16 <em>Cup</em></h1>
+        <p class="poster-date">Lördag 9 januari 2027 · ${esc(C.venue.name)}</p>
+        <div class="poster-qr" data-qr="${esc(url)}"></div>
+        <p class="poster-cta">Skanna med mobilkameran</p>
+        <p class="poster-what">Spelschema · Tröjfärger · Lunch · Omklädningsrum · Info</p>
+        <p class="poster-url">${esc(url.replace(/^https?:\/\//, ""))}</p>
+        <p class="poster-tip">Tips: spara appen på hemskärmen så har du den nära till hands hela dagen</p>
+        <div class="poster-stripes"></div>
+      </div></div>`;
+    fillQR();
+  }
+
   function viewInfo() {
     const v = C.venue, k = C.contact;
     const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
@@ -993,12 +1030,23 @@
       <div class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
         <div class="locker-list">${clubList().map(({ club, ids }) => `<div class="team-item">${avatar(ids[0])}
           <span class="name">${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</span>${lockerFor(club) ? `<span class="locker-nr">${esc(lockerFor(club))}</span>` : `<span class="locker-nr tbd">Meddelas senare</span>`}</div>`).join("")}</div></div>
+      <section class="card info-card share-card"><h3>${ICON.target} Dela appen</h3>
+        <div class="share-row"><div class="share-qr" data-qr="${esc(appUrl())}"></div>
+          <div><p style="margin:0 0 10px">Låt andra skanna QR-koden med mobilkameran, eller dela länken.</p>
+          <div class="btn-row">${navigator.share ? `<button class="btn" id="share-app">Dela länk</button>` : `<button class="btn" id="copy-app">Kopiera länk</button>`}
+          <a class="btn ghost" href="#affisch">${ICON.print} Affisch att skriva ut</a></div></div></div>
+      </section>
       <div class="card info-card"><h3>Tips</h3><ul>
           <li>Följ ditt lag med ★ så markeras era matcher i schemat</li>
           <li>Lägg till lagets matcher i mobilens kalender från lagets sida</li>
           <li>Spara appen på hemskärmen: <button class="linkbtn" id="install-again">Visa hur</button></li></ul></div>
       <p style="text-align:center;margin:4px 0 0">Vi ser fram emot en rolig och fartfylld hockeydag tillsammans! 🏒</p>
     </div>`;
+    fillQR();
+    const sh = document.getElementById("share-app");
+    if (sh) sh.addEventListener("click", () => navigator.share({ title: C.name, text: "Spelschema och info för THH Team 16 Cup", url: appUrl() }).catch(() => {}));
+    const cp = document.getElementById("copy-app");
+    if (cp) cp.addEventListener("click", async () => { try { await navigator.clipboard.writeText(appUrl()); cp.textContent = "Kopierad!"; } catch (e) { prompt("Kopiera länken:", appUrl()); } });
     const again = document.getElementById("install-again");
     if (again) again.addEventListener("click", () => showInstall(true));
   }
@@ -1007,18 +1055,33 @@
   function downloadICS(id) {
     const ymd = C.date.replace(/-/g, "");
     const hm = (t) => t.replace(":", "") + "00";
-    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//THH Team 16 Cup//SV", "CALSCALE:GREGORIAN"];
-    const add = (uid, start, end, summary, desc) => lines.push("BEGIN:VEVENT", `UID:${uid}@thhteam16cup`,
-      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "")}`,
-      `DTSTART:${ymd}T${hm(start)}`, `DTEND:${ymd}T${hm(end)}`, `SUMMARY:${summary}`, `DESCRIPTION:${desc}`, "END:VEVENT");
+    const ics = (t) => String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//THH Team 16 Cup//SV", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${ics(`${C.name} – ${teamName(id)}`)}`];
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+    // alarm = minuter före start, med egen text i påminnelsen
+    const add = (uid, start, end, summary, desc, alarm, alarmText) => {
+      lines.push("BEGIN:VEVENT", `UID:${uid}@thhteam16cup`, `DTSTAMP:${stamp}`,
+        `DTSTART:${ymd}T${hm(start)}`, `DTEND:${ymd}T${hm(end)}`, `SUMMARY:${ics(summary)}`, `DESCRIPTION:${ics(desc)}`,
+        `LOCATION:${ics(`${C.venue.name}, ${C.venue.address}`)}`);
+      if (alarm != null) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `TRIGGER:-PT${alarm}M`, `DESCRIPTION:${ics(alarmText || summary)}`, "END:VALARM");
+      lines.push("END:VEVENT");
+    };
+    const plus = (t, m) => { const x = toMin(t) + m; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
+    const first = (C.morning || [])[0];
+    if (first) add(`${id}-samling`, first.time, plus(first.time, 15), `📍 ${first.title} – ${C.venue.name}`, first.text, 30, `${first.title} kl ${first.time} i ${C.venue.name}`);
     for (const g of gamesFor(id)) {
       const opp = g.home === id ? g.away : g.home;
-      add(`${id}-r${g.round.no}`, g.round.start, g.round.end, `🏒 ${teamName(id)} – ${teamName(opp)}`, `${C.name} · Omgång ${g.round.no} · Plan ${g.plan}${jerseyFor(g.round.no, id) ? ` · ${jerseyFor(g.round.no, id).color} tröja` : ""}`);
+      const j = jerseyFor(g.round.no, id);
+      const shirt = j ? ` · ${j.color} tröja` : "";
+      const change = j && j.change ? `BYT TILL ${j.color.toUpperCase()} TRÖJA! ` : "";
+      add(`${id}-r${g.round.no}`, g.round.start, g.round.end, `🏒 ${teamName(id)} – ${teamName(opp)}`,
+        `${change}${C.name} · Omgång ${g.round.no} · Plan ${g.plan}${shirt}`,
+        j && j.change ? 45 : 30, `${change}Match ${g.round.start} på Plan ${g.plan} mot ${teamName(opp)}${shirt}`);
     }
     const l = lunchFor(id);
     if (l) {
-      const end = l.next || `${String(Math.floor((toMin(l.start) + 30) / 60)).padStart(2, "0")}:${String((toMin(l.start) + 30) % 60).padStart(2, "0")}`;
-      add(`${id}-lunch`, l.start, end, `🍽 Lunch – ${teamName(id)}`, `${C.name} · ${l.next ? `Nästa match ${l.next}` : "Klara för dagen"}`);
+      const end = l.next || plus(l.start, 30);
+      add(`${id}-lunch`, l.start, end, `🍽 Lunch – ${teamName(id)}`, `${C.name} · ${l.next ? `Nästa match ${l.next}` : "Klara för dagen"}`, 10, `Lunch kl ${l.start}`);
     }
     lines.push("END:VCALENDAR");
     const blob = new Blob([lines.join("\r\n")], { type: "text/calendar" });
@@ -1042,6 +1105,7 @@
     else if (view === "info") viewInfo();
     else if (view === "trojor" && C.jerseys) viewJerseys();
     else if (view === "funk") viewFunk();
+    else if (view === "affisch") viewPoster();
     else viewHome();
   }
 
