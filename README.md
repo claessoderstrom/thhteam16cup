@@ -22,3 +22,15 @@ Lägg till `?now=2027-01-09T10:05` i adressen för att se hur appen ser ut under
 ## Ny version
 När du ändrar filer: höj versionsnumret `?v=` i `index.html` och `CACHE` i `sw.js`,
 så hämtar alla telefoner den nya versionen direkt.
+
+## Meddelanden under dagen
+
+Funktionärer publicerar meddelanden från funktionärssidan (`#funk`). De sparas i `messages.json`
+i repot via GitHubs API och visas som en banner för alla (appen hämtar filen varje minut).
+
+Första gången behövs en GitHub-nyckel (fine-grained personal access token) med
+**Contents: Read and write** för bara det här repot. Den klistras in på funktionärssidan och
+sparas krypterad i `funk-token.enc.json` – den kan bara låsas upp med funktionärsinloggningen.
+
+`tools/funk.mjs encrypt` återanvänder den befintliga datanyckeln, så nyckeln fortsätter fungera
+när funktionärsdatan uppdateras.

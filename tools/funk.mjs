@@ -5,7 +5,7 @@
 // Dekryptera: node tools/funk.mjs decrypt <funk.enc.json> "epost:lösenord"
 //
 // Klartextfilen (data.json) ska ALDRIG checkas in i repot.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { webcrypto as crypto } from "node:crypto";
 
 const ITER = 310000;
@@ -23,7 +23,20 @@ const [cmd, a, b, ...creds] = process.argv.slice(2);
 if (cmd === "encrypt") {
   const data = JSON.parse(readFileSync(a, "utf8"));
   if (!creds.length) throw new Error("Minst en inloggning behövs");
-  const raw = crypto.getRandomValues(new Uint8Array(32));
+  // Återanvänd datanyckeln om filen redan finns (annars slutar den krypterade GitHub-nyckeln
+  // i funk-token.enc.json att fungera). Kräver att första inloggningen fungerar mot den gamla filen.
+  let raw = null;
+  if (existsSync(b)) {
+    try {
+      const old = JSON.parse(readFileSync(b, "utf8"));
+      const [email, pw] = splitCred(creds[0]);
+      const h = await hashEmail(email);
+      const user = old.users.find((x) => x.h === h);
+      if (user) raw = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(user.i) }, await kek(pw, unb64(user.s), old.iter), unb64(user.k)));
+    } catch (e) { raw = null; }
+  }
+  if (raw) console.log("Återanvänder befintlig datanyckel.");
+  else { raw = crypto.getRandomValues(new Uint8Array(32)); console.log("Ny datanyckel (en eventuell funk-token.enc.json måste läggas in på nytt)."); }
   const dataKey = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const d = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, dataKey, enc.encode(JSON.stringify(data))));

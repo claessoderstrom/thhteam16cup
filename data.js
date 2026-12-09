@@ -3,6 +3,9 @@
 
 window.CUP = {
   name: "THH Team 16 Cup",
+  // GitHub-repot där appen ligger (används av funktionärssidan för att publicera meddelanden).
+  // På GitHub Pages räknas det ut automatiskt från adressen; detta är reserv.
+  repo: "claessoderstrom/thhteam16cup",
   date: "2027-01-09", // lördag 9 januari 2027
   venue: {
     name: "Fontanahallen",
