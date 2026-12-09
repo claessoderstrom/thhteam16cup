@@ -33,6 +33,12 @@ window.CUP = {
     { time: "08:15", title: "Ledargenomgång", text: "Minst en ledare per klubb är med på en genomgång av dagen i föreningslokalen.",
       where: "Föreningslokalen: gå förbi alla omklädningsrum, ta trappan upp och sedan första dörren till vänster." },
   ],
+  // Ledarfika – visas under Info
+  leaderFika: {
+    text: "Vi bjuder alla ledare på kaffe och kaka.",
+    where: "Uppe vid vårt förråd på hyllan: gå förbi omklädningsrummen, uppför trappan och fortsätt sedan upp till höger.",
+    rule: "Hyllan är enbart för ledare – inga barn får gå upp i trappan. Det sitter en skylt vid trappan.",
+  },
   // Skridskoslipning – visas under Info med ring-knappar
   sharpening: {
     text: "Vi rekommenderar att alla spelare slipar skridskorna före cupen så att det är klart.",

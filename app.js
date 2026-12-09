@@ -102,6 +102,7 @@
     target: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>`,
     shield: `<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/></svg>`,
     skate: `<svg viewBox="0 0 24 24"><path d="M5 4h5v6l7 2c2 .6 3 1.6 3 3v1H5zM3 20h17a2 2 0 0 0 2-2M8 16v4M15 16v4"/></svg>`,
+    cup: `<svg viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/></svg>`,
     print: `<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>`,
   };
 
@@ -803,6 +804,11 @@
       </section>
       ${(C.morning || []).length ? `<section class="card info-card morning"><h3>${ICON.cal} Samling på morgonen</h3>
         <div class="morning-list">${C.morning.map((m) => `<div class="morning-item"><span class="mtime">${esc(m.time)}</span><div><b>${esc(m.title)}</b><div>${esc(m.text)}</div>${m.where ? `<p class="note">${ICON.pin}<span>${esc(m.where)}</span></p>` : ""}</div></div>`).join("")}</div>
+      </section>` : ""}
+      ${C.leaderFika ? `<section class="card info-card"><h3>${ICON.cup} Ledarfika</h3>
+        <p style="margin:0 0 10px"><b>${esc(C.leaderFika.text)}</b></p>
+        <p class="note">${ICON.pin}<span>${esc(C.leaderFika.where)}</span></p>
+        <div class="funk-warn" style="margin-top:10px">${ICON.target}<span>${esc(C.leaderFika.rule)}</span></div>
       </section>` : ""}
       ${C.sharpening ? `<section class="card info-card"><h3>${ICON.skate} Skridskoslipning</h3>
         <p style="margin:0 0 10px"><b>${esc(C.sharpening.text)}</b></p>
