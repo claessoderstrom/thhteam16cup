@@ -167,7 +167,7 @@ window.CUP = {
     { type: "lunch", start: "11:45", teams: [
       ["jarna1", null], ["haninge2", null], ["viggbyholm2", null], ["jarna2", "13:06"] ] },
     { type: "resurface", start: "12:03", end: "12:18" },
-    { type: "lunch", start: "12:05", teams: [
+    { type: "lunch", start: "12:00", teams: [
       ["jarna3", "12:42"], ["vallentuna2", "13:06"], ["thh2", "13:06"] ] },
     { type: "round", no: 7, start: "12:18", end: "12:35", games: [
       [1, "B", "vallentuna1", "vasby2"],
