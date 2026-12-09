@@ -244,8 +244,14 @@
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     return `<figure class="rink-map card">
-      <svg viewBox="0 0 2200 1370" role="img" aria-label="Karta över isen: Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och kafeteria uppe till höger.">
+      <svg viewBox="-200 0 2400 1370" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och kafeteria uppe till höger.">
         <defs><pattern id="hatch" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
+        <g class="shelf">
+          <rect x="-180" y="200" width="200" height="1020" rx="28"/>
+          <g transform="translate(-122 268) scale(3.6)" class="ico">${ICON.cup.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <text transform="translate(-58 680) rotate(-90)">HYLLAN</text>
+          <text transform="translate(-58 1040) rotate(-90)" class="sm">LEDARE</text>
+        </g>
         <g class="entrance">
           <path d="M1990 150 L2060 200" class="arrow"/>
           <rect x="1350" y="18" width="830" height="124" rx="32"/>
@@ -291,6 +297,7 @@
         <span class="cap"><span class="plan p2">Plan 2</span> högra änden</span>
         <span class="cap"><span class="rest-chip">Vilozon</span> mitten – avbytare, ledare &amp; ispersonal</span>
         <span class="cap"><span class="bench-chip">Bås</span> nedre långsidan, speaker i mitten</span>
+        <span class="cap"><span class="shelf-chip">Hyllan</span> längs vänstra kortsidan – ledarfika, endast ledare</span>
         <span class="cap-ent">${ICON.door} Entré &amp; kafeteria uppe till höger</span>
       </figcaption>
     </figure>`;

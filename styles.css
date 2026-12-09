@@ -619,3 +619,8 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
   .sign { page: sign; width: 297mm; height: 209.5mm; max-width: none; aspect-ratio: auto; border: 0; border-radius: 0; }
   .sign, .sign * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.rink-map .shelf rect { fill: #8a5a2b; stroke: #23314d; stroke-width: 8; }
+.rink-map .shelf text { fill: #fff; font: 900 78px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; letter-spacing: 6px; }
+.rink-map .shelf text.sm { font-size: 46px; letter-spacing: 4px; fill: #f6dfb8; }
+.rink-map .shelf .ico { stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.shelf-chip { background: #8a5a2b; color: #fff; font-weight: 800; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
