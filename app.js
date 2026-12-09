@@ -173,12 +173,21 @@
     <rect x="0" y="9" width="12" height="15" fill="#fbbc04"/><rect x="12" y="9" width="12" height="15" fill="#34a853"/>
     </g><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>`;
   const AMAPS_LOGO = `<svg class="map-logo" viewBox="0 0 24 24" aria-hidden="true">
-    <defs><clipPath id="am-sq"><rect x="1" y="1" width="22" height="22" rx="5.5"/></clipPath></defs>
-    <g clip-path="url(#am-sq)"><rect x="0" y="0" width="24" height="24" fill="#f2efe6"/><path d="M0 0h11L0 11z" fill="#a8d88a"/><path d="M24 24H13l11-11z" fill="#a8d88a"/>
-    <path d="M-2 19 26 5" stroke="#fff" stroke-width="4"/><path d="M-2 19 26 5" stroke="#f5b400" stroke-width="1.6"/>
-    <path d="M7 -2v28" stroke="#fff" stroke-width="3"/></g>
-    <path d="m16.5 9.5-5 1.8 2.2.8.8 2.2z" fill="#1a73e8" stroke="#1a73e8" stroke-width="1.2" stroke-linejoin="round"/>
-    <rect x="1" y="1" width="22" height="22" rx="5.5" fill="none" stroke="rgba(0,0,0,.12)" stroke-width=".8"/></svg>`;
+    <defs><clipPath id="am-sq"><rect x="1" y="1" width="22" height="22" rx="5.5"/></clipPath>
+      <linearGradient id="am-blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8cff"/><stop offset="1" stop-color="#1f62e0"/></linearGradient></defs>
+    <g clip-path="url(#am-sq)">
+      <rect x="0" y="0" width="24" height="24" fill="#f7f7f5"/>
+      <path d="M1 1H9.4V6.6L1 10.6Z" fill="#5fcf6a"/>
+      <path d="M1 13.2 7.4 10.4 9.2 16.6 1 20.6Z" fill="#ec7fbf"/>
+      <path d="M14.6 1H23V15.4L16.4 13.2 14.6 9Z" fill="#5fcf6a"/>
+      <g fill="none" stroke="#f7f7f5" stroke-width=".55" opacity=".9"><circle cx="21.5" cy="3.5" r="2.2"/><circle cx="21.5" cy="3.5" r="3.6"/><circle cx="21.5" cy="3.5" r="5"/></g>
+      <path d="M15.6 18.2 23 16.8V23H13.6Z" fill="#f7cb45"/>
+      <rect x="9.7" y="-1" width="4.6" height="12" fill="url(#am-blue)"/>
+    </g>
+    <circle cx="12" cy="13.3" r="6" fill="#e9eef6" stroke="#fff" stroke-width=".8"/>
+    <circle cx="12" cy="13.3" r="4.7" fill="url(#am-blue)"/>
+    <path d="M12 10.1 14.5 15.9 12 14.6 9.5 15.9Z" fill="#fff" stroke="#fff" stroke-width=".5" stroke-linejoin="round"/>
+    <rect x="1" y="1" width="22" height="22" rx="5.5" fill="none" stroke="rgba(0,0,0,.12)" stroke-width=".6"/></svg>`;
   const mapButtons = (v) => `<a class="btn map-btn" href="${esc(v.googleMaps)}" target="_blank" rel="noopener">${GMAPS_LOGO}Google Maps</a>
     <a class="btn map-btn" href="${esc(v.appleMaps)}" target="_blank" rel="noopener">${AMAPS_LOGO}Apple Maps</a>`;
 
