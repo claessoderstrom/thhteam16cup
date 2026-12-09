@@ -167,11 +167,7 @@
   }
 
   // Kartknappar: Google Maps och Apple Maps med respektive logga, likadan stil
-  const GMAPS_LOGO = `<svg class="map-logo" viewBox="0 0 24 24" aria-hidden="true">
-    <defs><clipPath id="gm-pin"><path d="M12 1.5a7.5 7.5 0 0 0-7.5 7.5c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9A7.5 7.5 0 0 0 12 1.5z"/></clipPath></defs>
-    <g clip-path="url(#gm-pin)"><rect x="0" y="0" width="12" height="9" fill="#1a73e8"/><rect x="12" y="0" width="12" height="9" fill="#ea4335"/>
-    <rect x="0" y="9" width="12" height="15" fill="#fbbc04"/><rect x="12" y="9" width="12" height="15" fill="#34a853"/>
-    </g><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>`;
+  const GMAPS_LOGO = `<img class="map-logo" src="assets/google-maps.png" alt="" width="22" height="22">`;
   const AMAPS_LOGO = `<img class="map-logo" src="assets/apple-maps.png" alt="" width="22" height="22">`;
   const mapButtons = (v) => `<a class="btn map-btn" href="${esc(v.googleMaps)}" target="_blank" rel="noopener">${GMAPS_LOGO}Google Maps</a>
     <a class="btn map-btn" href="${esc(v.appleMaps)}" target="_blank" rel="noopener">${AMAPS_LOGO}Apple Maps</a>`;
