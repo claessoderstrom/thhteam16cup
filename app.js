@@ -65,6 +65,29 @@
   const dur = (e) => evEnd(e) - toMin(e.start);
   const slotState = (e, min) => (min >= toMin(e.start) && min < evEnd(e) ? "now" : min >= evEnd(e) ? "past" : "");
 
+  // ---------- tidsjustering (schemat ligger före/efter) ----------
+  // Funktionärer publicerar { min, since } i messages.json. Allt som inte var klart vid "since" flyttas min minuter.
+  const fmtMin = (x) => { x = ((x % 1440) + 1440) % 1440; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
+  const ORIG = C.schedule.map((e) => ({ start: e.start, end: e.end, next: e.teams ? e.teams.map((t) => t[1]) : null }));
+  let delay = { min: 0, since: null };
+  function applyDelay(d) {
+    const min = d && Number.isFinite(+d.min) ? Math.max(-120, Math.min(240, Math.round(+d.min))) : 0;
+    const since = min && d.since && /^\d\d:\d\d$/.test(d.since) ? d.since : "00:00";
+    const changed = min !== delay.min || (min && since !== delay.since);
+    delay = { min, since: min ? since : null };
+    const s0 = toMin(since);
+    C.schedule.forEach((e, i) => {
+      const o = ORIG[i], sh = min && toMin(o.end || o.start) > s0;
+      e.start = sh ? fmtMin(toMin(o.start) + min) : o.start;
+      if (o.end) e.end = sh ? fmtMin(toMin(o.end) + min) : o.end;
+      e.origStart = o.start; e.shifted = sh ? min : 0;
+      if (o.next) e.teams.forEach((t, j) => { const n = o.next[j]; t[1] = n && min && toMin(n) > s0 ? fmtMin(toMin(n) + min) : n; });
+    });
+    return changed;
+  }
+  const delayText = (m) => (m > 0 ? `ca ${m} min efter` : `ca ${-m} min före`);
+  const origTime = (e) => (e.shifted ? `<s class="orig" title="Ursprunglig tid">${e.origStart}</s>` : "");
+
   const rounds = C.schedule.filter((e) => e.type === "round");
   const allGames = rounds.flatMap((r) => r.games.map((g) => ({ round: r, plan: g[0], group: g[1], home: g[2], away: g[3] })));
 
@@ -410,14 +433,14 @@
         if (!games.length) continue;
         shown++;
         const len = e.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
-        html += `<div class="slot round-slot" id="r${e.no}" ${attrs(e)}><div class="slot-time"><b>${e.start}</b><small>${e.end}</small></div>
+        html += `<div class="slot round-slot" id="r${e.no}" ${attrs(e)}><div class="slot-time">${origTime(e)}<b>${e.start}</b><small>${e.end}</small></div>
           <div class="card round ${e.games[0][1]}"><div class="round-head"><span>Omgång ${e.no} · ${len}</span><span class="pill"></span></div>
           <div class="games">${games.map((g) => gameCard({ round: e, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div></div></div>`;
       } else if (e.type === "resurface") {
         if (f !== "all") continue;
         html += `<div class="slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b></div><div class="event resurface">${ICON.ice} Spolning · ${dur(e)} min<span class="pill"></span></div></div>`;
       } else if (e.type === "puck") {
-        html += `<div class="slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b><small>${e.end}</small></div>
+        html += `<div class="slot" ${attrs(e)}><div class="slot-time">${origTime(e)}<b>${e.start}</b><small>${e.end}</small></div>
           <div class="event puck">${ICON.puck}<div><b>Puckkastning · ${dur(e)} min</b><div>${esc(C.puckThrow.reminder)}! 🏒</div></div><span class="pill"></span></div></div>`;
       } else if (e.type === "lunch") {
         const l = lunchEvent(e, teamMatch);
@@ -430,6 +453,7 @@
       ${puckBanner(true)}
       <div class="chips no-print" role="toolbar" aria-label="Filtrera">${chips.map(([k, l]) =>
         `<button class="chip" data-filter="${k}" aria-pressed="${f === k}">${C.groups[k] ? `<span class="dot ${k}"></span>` : ""}${esc(l)}</button>`).join("")}</div>
+      ${delay.min ? `<div class="delay-note">⏱ Schemat ligger <b>${delayText(delay.min)}</b> – tiderna nedan är justerade (överstruken = ursprunglig tid).</div>` : ""}
       <p class="muted" style="margin:0 0 14px;font-size:14px">${C.rules.join(" · ")}</p>
       ${C.jerseys ? `<a class="card jersey-link no-print" href="#trojor">${shirtSvg("Röd")}${shirtSvg("Vit")}<span><b>Tröjfärger</b><small>Tröjan står vid varje lag i schemat. ${jerseyChanges().length} lag byter tröja under dagen – se tröjplanen</small></span><span class="go">›</span></a>` : ""}
       <div class="timeline" id="timeline">${html || `<div class="card empty">Inga matcher matchar filtret.</div>`}</div>
@@ -543,7 +567,7 @@
       const opp = g.home === id ? g.away : g.home;
       const j = jerseyFor(g.round.no, id);
       return { at: toMin(g.round.start), html:
-      `<div class="card match${g === nextG ? " next" : ""}"><div class="when"><b>${g.round.start}</b><small>${g.round.end}</small></div>
+      `<div class="card match${g === nextG ? " next" : ""}"><div class="when">${origTime(g.round)}<b>${g.round.start}</b><small>${g.round.end}</small></div>
         <div style="flex:1;min-width:0"><div class="meta">Omgång ${g.round.no} · <span class="plan p${g.plan}">Plan ${g.plan}</span>${j ? ` · ${jerseyChip(j)}` : ""}${g === nextG ? ' · <span class="live">Nästa</span>' : ""}</div>
         ${j && j.change ? `<div class="jersey-change">${shirtSvg(j.color)}<span>Byt till <b>${esc(j.color.toLowerCase())} tröja</b> inför den här matchen!</span></div>` : ""}
         <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="muted" style="font-size:13px">mot</span>${teamRow(opp, jerseyFor(g.round.no, opp))}</div></div></div>` };
@@ -677,7 +701,8 @@
     if (!el) return;
     const hidden = hiddenMsgs();
     const list = messages.filter((m) => !hidden.includes(m.id)).slice(0, 3);
-    el.innerHTML = list.map((m) => `<div class="msg${m.level === "viktigt" ? " urgent" : ""}" role="status">
+    el.innerHTML = (delay.min ? `<a class="msg delay" href="#schema" role="status"><span class="msg-ico" aria-hidden="true">⏱</span>
+      <div class="msg-body"><b>Tidsjustering</b><div>Schemat ligger ${delayText(delay.min)}. Alla tider i appen är uppdaterade – kolla din nästa match.</div></div></a>` : "") + list.map((m) => `<div class="msg${m.level === "viktigt" ? " urgent" : ""}" role="status">
       <span class="msg-ico" aria-hidden="true">${m.level === "viktigt" ? "⚠️" : "📣"}</span>
       <div class="msg-body"><b>${msgLabel(m)}${clock(m.time) ? ` · kl ${clock(m.time)}` : ""}</b><div>${esc(m.text)}</div></div>
       <button class="msg-x" data-hide="${esc(m.id)}" aria-label="Dölj meddelandet">×</button></div>`).join("");
@@ -694,8 +719,14 @@
   async function loadMessages() {
     try {
       const r = await fetch("messages.json", { cache: "no-store" });
-      if (r.ok) setMessages((await r.json()).messages);
+      if (r.ok) { const j = await r.json(); const ch = applyDelay(j.delay); setMessages(j.messages); if (ch) refreshForDelay(); }
     } catch (e) {}
+  }
+
+  // Bygg om vyn när tidsjusteringen ändras (inte mitt i ett formulär hos funktionärer)
+  function refreshForDelay() {
+    if (location.hash === "#funk" && document.querySelector("input:focus, textarea:focus")) return;
+    const y = window.scrollY; render(); window.scrollTo(0, y);
   }
 
   // GitHub: repo räknas ut från adressen (ägare.github.io/repo/), annars data.js
@@ -750,13 +781,43 @@
     await ghPutFile("funk-token.enc.json", JSON.stringify({ v: 1, i: tb64(iv), d: tb64(d) }) + "\n", old.sha, "Funktionär: koppla publicering av meddelanden", token);
     funk.token = token;
   }
-  async function funkChangeMessages(change, commitMsg) {
+  async function funkChangeFile(change, commitMsg) {
     const f = await ghGetFile("messages.json");
-    let list = [];
-    try { list = (JSON.parse(f.text || "{}").messages) || []; } catch (e) { list = []; }
-    list = change(list);
-    await ghPutFile("messages.json", JSON.stringify({ messages: list }, null, 2) + "\n", f.sha, commitMsg);
-    setMessages(list);
+    let doc = {};
+    try { doc = JSON.parse(f.text || "{}") || {}; } catch (e) { doc = {}; }
+    doc.messages = doc.messages || [];
+    doc = change(doc);
+    const out = { messages: doc.messages };
+    if (doc.delay && doc.delay.min) out.delay = doc.delay;
+    await ghPutFile("messages.json", JSON.stringify(out, null, 2) + "\n", f.sha, commitMsg);
+    applyDelay(out.delay);
+    setMessages(out.messages);
+  }
+  const funkChangeMessages = (change, commitMsg) => funkChangeFile((d) => ({ ...d, messages: change(d.messages) }), commitMsg);
+  const nowHM = () => { const n = now(); const d = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+    return d === C.date ? fmtMin(n.getHours() * 60 + n.getMinutes()) : "00:00"; };
+  function funkSetDelay(min) {
+    return funkChangeFile((d) => {
+      const keepSince = d.delay && d.delay.min && d.delay.since;
+      const msgs = d.messages.filter((m) => m.kind !== "delay");
+      if (!min) return { messages: msgs, delay: null };
+      return { messages: msgs, delay: { min, since: keepSince || nowHM() } };
+    }, min ? `Tidsjustering: ${min > 0 ? "+" : ""}${min} min` : "Tidsjustering: tillbaka enligt schema");
+  }
+
+  function funkDelaySection() {
+    if (!funk.token) return "";
+    const m = delay.min;
+    return `<section class="card info-card funk-delay"><h3>⏱ Tidsjustering av schemat</h3>
+      <p style="margin:0 0 10px">${m ? `Just nu: <b>${delayText(m)}</b> (gäller från kl ${delay.since}).` : "Just nu: <b>enligt schema</b>."}
+        Alla tider för omgångar, spolningar och luncher som inte är klara flyttas i appen, och en gul banderoll om tidsjusteringen visas överst för alla.</p>
+      <form id="delay-form" class="funk-form">
+        <select class="select" name="dir"><option value="1"${m >= 0 ? " selected" : ""}>Efter schemat</option><option value="-1"${m < 0 ? " selected" : ""}>Före schemat</option></select>
+        <input class="select" type="number" name="min" min="1" max="120" step="1" inputmode="numeric" value="${m ? Math.abs(m) : ""}" placeholder="min" required style="max-width:90px">
+        <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>Publicera</button>
+      </form>
+      ${m ? `<button class="btn ghost" id="delay-reset" style="margin-top:10px" ${funk.busy ? "disabled" : ""}>Tillbaka enligt schema</button>` : ""}
+    </section>`;
   }
 
   function funkMessagesSection() {
@@ -794,6 +855,19 @@
     const tf = document.getElementById("token-form");
     if (tf) tf.addEventListener("submit", (ev) => { ev.preventDefault(); const t = new FormData(tf).get("token");
       run(() => funkSaveToken(t), "Klart! Nu kan alla funktionärer publicera meddelanden."); });
+    const df = document.getElementById("delay-form");
+    if (df) df.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(df), v = Math.round(Math.abs(+fd.get("min"))) * (+fd.get("dir") < 0 ? -1 : 1);
+      if (!v) return;
+      if (!confirm(`Publicera att schemat ligger ${delayText(v)}?\n\nAlla kommande tider i appen flyttas ${Math.abs(v)} min för alla besökare.`)) return;
+      run(() => funkSetDelay(v), `Publicerat: schemat ligger ${delayText(v)}. Syns för alla inom ca 1–2 minuter.`);
+    });
+    const dr = document.getElementById("delay-reset");
+    if (dr) dr.addEventListener("click", () => {
+      if (!confirm("Återställ alla tider till ursprungligt schema?")) return;
+      run(() => funkSetDelay(0), "Tiderna är tillbaka enligt ursprungligt schema.");
+    });
     const mf = document.getElementById("msg-form");
     if (mf) mf.addEventListener("submit", (ev) => {
       ev.preventDefault();
@@ -890,6 +964,7 @@
 
     app.innerHTML = `<div class="stack funk">
       <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
+      ${funkDelaySection()}
       ${funkMessagesSection()}
       ${missingClubs.length ? `<div class="funk-warn">${ICON.target}<span>Antal saknas för <b>${missingClubs.map((c) => esc(c.club)).join(", ")}</b> – summorna är därför minimivärden.</span></div>` : ""}
       <section class="stats">
@@ -949,7 +1024,8 @@
   }
 
   // ---------- QR-kod och affisch ----------
-  const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, "");
+  // Lokalt (test) visas den publicerade adressen, så att affischen aldrig får "localhost".
+  const appUrl = () => (/\.github\.io$/.test(location.hostname) || !C.appUrl ? location.origin + location.pathname.replace(/index\.html$/, "") : C.appUrl);
   function loadQR() {
     if (window.qrcode) return Promise.resolve();
     return new Promise((ok, fail) => { const sc = document.createElement("script"); sc.src = "assets/vendor/qrcode.js"; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
