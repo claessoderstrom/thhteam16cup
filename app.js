@@ -1041,21 +1041,52 @@
       const svg = el.querySelector("svg"); if (svg) { svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "QR-kod till appen"); }
     });
   }
+  // Arenabakgrund till affischen: strålkastare, publikljus, sarg och is med linjer.
+  const ARENA_SVG = `<svg class="arena-bg" viewBox="0 0 210 297" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="ab-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050b1c"/><stop offset=".45" stop-color="#14193a"/><stop offset=".62" stop-color="#3a0b18"/></linearGradient>
+      <linearGradient id="ab-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#9fd0ff" stop-opacity="0"/></linearGradient>
+      <linearGradient id="ab-ice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bcd6ee"/><stop offset=".25" stop-color="#e6f2fc"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+      <radialGradient id="ab-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff2d46" stop-opacity=".55"/><stop offset="1" stop-color="#ff2d46" stop-opacity="0"/></radialGradient>
+      <radialGradient id="ab-shine" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="210" height="297" fill="url(#ab-sky)"/>
+    <ellipse cx="105" cy="150" rx="140" ry="60" fill="url(#ab-glow)"/>
+    <g>${[[18, -30], [62, -12], [148, 12], [192, 30]].map(([x, d]) => `<polygon points="${x - 3},0 ${x + 3},0 ${x + d + 34},180 ${x + d - 34},180" fill="url(#ab-beam)" opacity=".5"/>`).join("")}</g>
+    <g fill="#fff">${Array.from({ length: 70 }, (_, i) => { const x = (i * 37.3) % 210, y = 100 + ((i * 53.7) % 62); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(0.25 + (i % 4) * 0.18).toFixed(2)}" opacity="${(0.25 + (i % 5) * 0.12).toFixed(2)}"/>`; }).join("")}</g>
+    ${[18, 62, 148, 192].map((x) => `<circle cx="${x}" cy="2" r="9" fill="url(#ab-shine)"/>`).join("")}
+    <rect y="166" width="210" height="131" fill="url(#ab-ice)"/>
+    <rect y="160" width="210" height="7" fill="#f4f6f9"/><rect y="164.5" width="210" height="1.6" fill="#c8102e"/><rect y="167" width="210" height="1.2" fill="#9fb3c8"/>
+    <rect y="148" width="210" height="12" fill="#cfe6ff" opacity=".08"/>
+    <path d="M0 196 Q105 190 210 196" stroke="#1f5fbf" stroke-width="3.2" fill="none" opacity=".75"/>
+    <path d="M0 236 Q105 229 210 236" stroke="#c8102e" stroke-width="3.6" fill="none" opacity=".7"/>
+    <ellipse cx="105" cy="236" rx="46" ry="12" stroke="#1f5fbf" stroke-width="1.2" fill="none" opacity=".55"/>
+    <circle cx="105" cy="236" r="1.8" fill="#1f5fbf" opacity=".7"/>
+    <path d="M0 290 Q105 282 210 290" stroke="#c8102e" stroke-width="1" fill="none" opacity=".45"/>
+    <g stroke="#fff" stroke-width=".6" opacity=".55">${Array.from({ length: 14 }, (_, i) => { const x = (i * 29) % 200 + 5, y = 172 + ((i * 41) % 110); return `<path d="M${x} ${y} l${8 + (i % 3) * 4} -1.2"/>`; }).join("")}</g>
+  </svg>`;
   function viewPoster() {
     const url = appUrl();
     app.innerHTML = `<div class="poster-wrap">
       <p class="no-print poster-tools"><a class="btn ghost" href="#info">${ICON.back} Tillbaka</a><button class="btn" onclick="window.print()">${ICON.print} Skriv ut affischen</button></p>
-      <div class="poster">
-        <div class="poster-stripes"></div>
-        <img class="poster-logo" src="assets/logo.png" alt="Tyresö Hanviken Hockey">
-        <h1>THH Team 16 <em>Cup</em></h1>
-        <p class="poster-date">Lördag 9 januari 2027 · ${esc(C.venue.name)}</p>
-        <div class="poster-qr" data-qr="${esc(url)}"></div>
-        <p class="poster-cta">Skanna med mobilkameran</p>
-        <p class="poster-what">Spelschema · Tröjfärger · Lunch · Omklädningsrum · Info</p>
-        <p class="poster-url"><a href="${esc(url)}">${esc(url)}</a></p>
-        <p class="poster-tip">Tips: spara appen på hemskärmen så har du den nära till hands hela dagen</p>
-        <div class="poster-stripes"></div>
+      <div class="poster arena">
+        ${ARENA_SVG}
+        <div class="poster-head">
+          <img class="poster-logo" src="assets/logo.png" alt="Tyresö Hanviken Hockey">
+          <h1>THH Team 16 <em>Cup</em></h1>
+          <p class="poster-date">Lördag 9 januari 2027 · ${esc(C.venue.name)}</p>
+        </div>
+        <img class="poster-player" src="assets/poster-player.svg" alt="">
+        <div class="poster-card">
+          <div class="poster-qr" data-qr="${esc(url)}"></div>
+          <p class="poster-cta">Skanna med mobilkameran</p>
+          <p class="poster-what">Spelschema · Tröjfärger · Lunch · Omklädningsrum · Info</p>
+        </div>
+        <div class="poster-foot">
+          <div class="poster-stripes"></div>
+          <p class="poster-url"><a href="${esc(url)}">${esc(url)}</a></p>
+          <p class="poster-tip">Tips: spara appen på hemskärmen så har du den nära till hands hela dagen</p>
+        </div>
       </div></div>`;
     fillQR();
   }
