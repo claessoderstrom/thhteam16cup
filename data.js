@@ -153,21 +153,22 @@ window.CUP = {
     { type: "round", no: 4, start: "10:43", end: "11:00", games: [
       [1, "A", "haninge1", "jarna3"],
       [2, "B", "vasby2", "viggbyholm1"] ] },
+    // Lunch: [lag, nästa match] – null betyder klara för dagen. Utspritt i 5 sittningar (max ca 35 personer).
+    { type: "lunch", start: "11:00", teams: [
+      ["thh1", "12:18"], ["vasby1", "12:42"], ["foc1", "13:45"] ] },
     { type: "round", no: 5, start: "11:07", end: "11:32", games: [
       [1, "C", "jarna1", "viggbyholm2"],
       [2, "C", "haninge2", "thh3"] ] },
-    // Lunch: [lag, nästa match] – null betyder klara för dagen
-    { type: "lunch", start: "11:30", teams: [
-      ["dif1", "12:42"], ["vasby1", "12:42"], ["foc1", "13:45"], ["jarna2", "13:06"],
-      ["vallentuna1", "12:18"], ["vasby2", "12:18"], ["viggbyholm1", "12:18"], ["thh1", "12:18"] ] },
-    { type: "lunch", start: "11:32", teams: [
-      ["haninge2", null], ["jarna1", null], ["viggbyholm2", null], ["thh3", null] ] },
+    { type: "lunch", start: "11:20", teams: [
+      ["vasby2", "12:18"], ["viggbyholm1", "12:18"], ["vallentuna1", "12:18"] ] },
     { type: "round", no: 6, start: "11:39", end: "11:56", games: [
       [1, "A", "jarna3", "vallentuna2"],
       [2, "A", "thh2", "haninge1"] ] },
-    { type: "lunch", start: "11:56", teams: [
-      ["haninge1", "12:42"], ["jarna3", "12:42"], ["vallentuna2", "13:06"], ["thh2", "13:06"] ] },
+    { type: "lunch", start: "11:45", teams: [
+      ["jarna1", null], ["haninge2", null], ["viggbyholm2", null], ["jarna2", "13:06"] ] },
     { type: "resurface", start: "12:03", end: "12:18" },
+    { type: "lunch", start: "12:05", teams: [
+      ["jarna3", "12:42"], ["vallentuna2", "13:06"], ["thh2", "13:06"] ] },
     { type: "round", no: 7, start: "12:18", end: "12:35", games: [
       [1, "B", "vallentuna1", "vasby2"],
       [2, "B", "thh1", "viggbyholm1"] ] },
@@ -177,6 +178,8 @@ window.CUP = {
     { type: "round", no: 9, start: "13:06", end: "13:23", games: [
       [1, "A", "thh2", "vallentuna2"],
       [2, "B", "thh1", "jarna2"] ] },
+    { type: "lunch", start: "13:10", teams: [
+      ["dif1", "14:09"], ["haninge1", "14:09"], ["thh3", null] ] },
     { type: "resurface", start: "13:30", end: "13:45" },
     { type: "round", no: 10, start: "13:45", end: "14:02", games: [
       [1, "A", "vasby1", "jarna3"],
