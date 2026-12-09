@@ -468,3 +468,33 @@ h2.section-title::after {
   .swap-item { background: rgba(241,207,143,.08); border-color: rgba(241,207,143,.35); }
   .jplan-cell.change, .swap-badge { background: rgba(241,207,143,.15); color: #f1cf8f; }
 }
+
+/* Funktionärsdel */
+.foot { flex-wrap: wrap; }
+.foot-link { color: var(--muted); text-decoration: underline; }
+.funk-login form { display: grid; gap: 12px; max-width: 460px; }
+.fl { display: grid; gap: 5px; font-weight: 600; font-size: 14px; }
+.fl-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.funk-err { margin: 0; color: var(--red); font-weight: 600; }
+.funk-warn { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; background: #fff1d6; border: 1px solid #f1cf8f; color: #8a4b00; font-size: 14px; }
+.funk-warn svg { flex: none; }
+.funk-list { display: grid; gap: 10px; }
+.funk-block { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--soft); display: grid; gap: 6px; }
+.funk-block.tbd { border-style: dashed; }
+.funk-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
+.funk-head span { color: var(--muted); font-size: 13px; }
+.funk-row { display: flex; align-items: center; gap: 10px; }
+.funk-team { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-decoration: none; color: inherit; font-weight: 600; font-size: 14px; }
+.funk-team .av { width: 28px; height: 28px; font-size: 10px; }
+.funk-team small { display: block; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.funk-n { min-width: 42px; text-align: right; font-weight: 800; font-size: 15px; }
+.funk-n small { font-weight: 500; color: var(--muted); font-size: 11px; margin-left: 2px; }
+.funk-time { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.funk .tbd { color: var(--muted); }
+.funk-tot { display: flex; gap: 14px; justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 6px; font-size: 13.5px; }
+.funk-who { font-weight: 700; font-size: 14px; text-align: right; }
+.funk-who.tbd { color: var(--red); }
+.funk-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.funk-times div { display: grid; padding: 8px 10px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+.funk-times span { color: var(--muted); font-size: 13px; }
+@media (prefers-color-scheme: dark) { .funk-warn { background: rgba(241,207,143,.12); color: #f1cf8f; border-color: rgba(241,207,143,.35); } }

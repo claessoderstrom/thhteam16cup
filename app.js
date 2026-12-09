@@ -613,6 +613,142 @@
     </div>`;
   }
 
+  // ---------- funktionärsdel (krypterad, se tools/funk.mjs) ----------
+  const FUNK_KEY = "thhcup.funkKey";
+  const funk = { data: null, error: "", busy: false };
+  const ub64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const tb64 = (u8) => btoa(String.fromCharCode(...u8));
+  async function funkFile() {
+    const r = await fetch("funk.enc.json", { cache: "no-cache" });
+    if (!r.ok) throw new Error("Hittar inte funktionärsdatan.");
+    return r.json();
+  }
+  async function funkDecrypt(f, raw) {
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(f.i) }, key, ub64(f.d))));
+  }
+  async function funkLogin(email, password, remember) {
+    const enc = new TextEncoder();
+    const f = await funkFile();
+    const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(email.trim().toLowerCase())))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const u = f.users.find((x) => x.h === h);
+    if (!u) throw new Error("Fel e-post eller lösenord.");
+    const base = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+    const kek = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: ub64(u.s), iterations: f.iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    let raw;
+    try { raw = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(u.i) }, kek, ub64(u.k))); }
+    catch (e) { throw new Error("Fel e-post eller lösenord."); }
+    funk.data = await funkDecrypt(f, raw);
+    try { (remember ? localStorage : sessionStorage).setItem(FUNK_KEY, tb64(raw)); } catch (e) {}
+  }
+  function funkLogout() {
+    funk.data = null;
+    try { localStorage.removeItem(FUNK_KEY); sessionStorage.removeItem(FUNK_KEY); } catch (e) {}
+  }
+  async function funkResume() {
+    let k = null;
+    try { k = sessionStorage.getItem(FUNK_KEY) || localStorage.getItem(FUNK_KEY); } catch (e) {}
+    if (!k) return false;
+    try { funk.data = await funkDecrypt(await funkFile(), ub64(k)); return true; }
+    catch (e) { funkLogout(); return false; }
+  }
+
+  function viewFunk() {
+    if (!window.crypto || !crypto.subtle) {
+      app.innerHTML = `<div class="card empty">Funktionärsdelen kräver en säker anslutning (https).</div>`;
+      return;
+    }
+    if (!funk.data) {
+      if (!funk.tried) { funk.tried = true; app.innerHTML = `<div class="card empty">Laddar…</div>`; funkResume().then(() => render()); return; }
+      app.innerHTML = `<div class="stack funk-login">
+        <h2 class="section-title">Funktionär</h2>
+        <form class="card" id="funk-form" style="padding:18px">
+          <p style="margin:0 0 14px">Logga in för att se funktionärsinformation: lunchsittningar, omklädningsrum, bemanning och kontakter.</p>
+          <label class="fl">E-post<input class="select" type="email" name="email" autocomplete="username" required></label>
+          <label class="fl">Lösenord<input class="select" type="password" name="password" autocomplete="current-password" required></label>
+          <label class="fl-check"><input type="checkbox" name="remember" checked> Håll mig inloggad på den här enheten</label>
+          ${funk.error ? `<p class="funk-err">${esc(funk.error)}</p>` : ""}
+          <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Loggar in…" : "Logga in"}</button>
+        </form>
+        <p class="muted" style="font-size:13px;margin:0">Saknar du inloggning? Kontakta ${esc(C.contact.name)}.</p>
+      </div>`;
+      document.getElementById("funk-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const fd = new FormData(ev.target);
+        funk.busy = true; funk.error = ""; render();
+        try { await funkLogin(fd.get("email"), fd.get("password"), !!fd.get("remember")); }
+        catch (e) { funk.error = e.message || "Inloggningen misslyckades."; }
+        funk.busy = false; render();
+      });
+      return;
+    }
+
+    const D = funk.data;
+    const cnt = (id) => (D.teams || {})[id] || {};
+    const num = (n) => (n == null || n === "" ? null : +n);
+    const sum = (ids, k) => ids.reduce((a, id) => a + (num(cnt(id)[k]) || 0), 0);
+    const missing = (ids) => ids.filter((id) => num(cnt(id).players) == null || num(cnt(id).leaders) == null);
+    const fmt = (ids, k) => `${missing(ids).length ? "minst " : ""}${sum(ids, k)}`;
+    const show = (n) => (num(n) == null ? `<span class="tbd">–</span>` : num(n));
+    const allIds = Object.keys(C.teams);
+    const totalsRow = (ids) => `<div class="funk-tot"><span><b>${fmt(ids, "players")}</b> spelare</span><span><b>${fmt(ids, "leaders")}</b> ledare</span><span><b>${missing(ids).length ? "minst " : ""}${sum(ids, "players") + sum(ids, "leaders")}</b> totalt</span></div>`;
+    const teamLine = (id, extra = "") => `<div class="funk-row"><a href="#lag/${id}" class="funk-team">${avatar(id)}<span>${esc(teamName(id))}</span></a>${extra}<span class="funk-n">${show(cnt(id).players)}<small>spel.</small></span><span class="funk-n">${show(cnt(id).leaders)}<small>led.</small></span></div>`;
+    const span = (id) => { const g = gamesFor(id); return g.length ? `${g[0].round.start}–${g[g.length - 1].round.end}` : ""; };
+
+    const lunches = C.schedule.filter((e) => e.type === "lunch");
+    const rooms = {};
+    for (const id of allIds) { const r = lockerFor(team(id).club) || "Ej tilldelat"; (rooms[r] = rooms[r] || []).push(id); }
+    const roomKeys = Object.keys(rooms).sort((a, b) => (a === "Ej tilldelat") - (b === "Ej tilldelat") || a.localeCompare(b, "sv", { numeric: true }));
+    const miss = missing(allIds);
+    const times = C.schedule.filter((e) => e.type !== "round" && e.type !== "lunch");
+
+    app.innerHTML = `<div class="stack funk">
+      <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
+      ${miss.length ? `<div class="funk-warn">${ICON.target}<span><b>${miss.length} av ${allIds.length} lag</b> saknar antal spelare eller ledare – summorna nedan är därför minimivärden.</span></div>` : ""}
+      <section class="stats">
+        <div class="card stat"><b>${allIds.length}</b><span>lag</span></div>
+        <div class="card stat"><b>${fmt(allIds, "players")}</b><span>spelare</span></div>
+        <div class="card stat"><b>${fmt(allIds, "leaders")}</b><span>ledare</span></div>
+        <div class="card stat"><b>${miss.length ? "minst " : ""}${sum(allIds, "players") + sum(allIds, "leaders")}</b><span>personer</span></div>
+      </section>
+
+      <section class="card info-card"><h3>${ICON.food} Lunchsittningar</h3>
+        <div class="funk-list">${lunches.map((l) => { const ids = l.teams.map(([t]) => t); return `<div class="funk-block">
+          <div class="funk-head"><b>Kl ${l.start}</b><span>${ids.length} lag</span></div>
+          ${ids.map((id) => teamLine(id)).join("")}${totalsRow(ids)}</div>`; }).join("")}</div>
+      </section>
+
+      <section class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
+        <div class="funk-list">${roomKeys.map((r) => { const ids = rooms[r]; return `<div class="funk-block${r === "Ej tilldelat" ? " tbd" : ""}">
+          <div class="funk-head"><b>${r === "Ej tilldelat" ? "Ej tilldelat än" : `Rum ${esc(r)}`}</b><span>${ids.length} lag</span></div>
+          ${ids.map((id) => teamLine(id, `<span class="funk-time">${span(id)}</span>`)).join("")}${totalsRow(ids)}</div>`; }).join("")}</div>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">Tiden visar lagets första nedsläpp och sista matchslut.</p>
+      </section>
+
+      <section class="card info-card"><h3>${ICON.cal} Hålltider</h3>
+        <div class="funk-times">
+          ${[{ t: C.schedule[0].start, h: `<b>${C.schedule[0].start}</b><span>Första nedsläpp</span>` }]
+            .concat(times.map((e) => ({ t: e.start, h: `<b>${e.start}–${e.end}</b><span>${e.type === "puck" ? "Puckkastning" : "Spolning"}</span>` })))
+            .concat(lunches.map((l) => ({ t: l.start, h: `<b>${l.start}</b><span>Lunch, ${l.teams.length} lag</span>` })))
+            .concat([{ t: rounds[rounds.length - 1].end, h: `<b>${rounds[rounds.length - 1].end}</b><span>Sista matchen slut</span>` }])
+            .sort((a, b) => toMin(a.t) - toMin(b.t)).map((x) => `<div>${x.h}</div>`).join("")}
+        </div>
+      </section>
+
+      ${(D.shifts || []).length ? `<section class="card info-card"><h3>${ICON.star} Bemanning</h3>
+        <div class="funk-list">${D.shifts.map((x) => `<div class="funk-row"><span class="funk-team"><span><b>${esc(x.task)}</b><small>${esc(x.time || "")}</small></span></span>
+          <span class="${x.who ? "funk-who" : "funk-who tbd"}">${x.who ? esc(x.who) : "Ej bemannat"}</span></div>`).join("")}</div></section>` : ""}
+
+      ${(D.contacts || []).length ? `<section class="card info-card"><h3>${ICON.phone} Kontakter</h3>
+        <div class="funk-list">${D.contacts.map((x) => `<div class="funk-row"><span class="funk-team"><span><b>${esc(x.name)}</b><small>${esc(x.role || "")}</small></span></span>
+          ${x.phone ? `<a class="btn ghost" style="padding:6px 12px" href="tel:${esc(x.phone.replace(/[^+\d]/g, ""))}">${ICON.phone} ${esc(x.phone)}</a>` : ""}</div>`).join("")}</div></section>` : ""}
+
+      ${(D.notes || []).length ? `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
+      ${D.updated ? `<p class="muted" style="font-size:12.5px;text-align:center;margin:0">Uppdaterad ${esc(D.updated)}</p>` : ""}
+    </div>`;
+    document.getElementById("funk-out").addEventListener("click", () => { funkLogout(); funk.tried = true; render(); });
+  }
+
   function viewInfo() {
     const v = C.venue, k = C.contact;
     const li = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join("");
@@ -695,6 +831,7 @@
     else if (view === "grupper") viewGroups();
     else if (view === "info") viewInfo();
     else if (view === "trojor" && C.jerseys) viewJerseys();
+    else if (view === "funk") viewFunk();
     else viewHome();
   }
 
@@ -713,10 +850,10 @@
   setInterval(() => {
     const st = dayStatus();
     if (document.getElementById("timeline")) { applyLive(); return; }
-    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus") && !state.editFavs) { lastMin = st.min; render(); }
+    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && location.hash !== "#funk") { lastMin = st.min; render(); }
   }, 15000);
   // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyLive(); if (!document.getElementById("timeline")) render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { applyLive(); if (!document.getElementById("timeline") && location.hash !== "#funk") render(); } });
 
   // ---------- lägg till på hemskärmen ----------
   const INSTALL_KEY = "thhcup.installDismissed";
