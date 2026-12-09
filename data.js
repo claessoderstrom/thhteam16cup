@@ -33,6 +33,15 @@ window.CUP = {
     { time: "08:15", title: "Ledargenomgång", text: "Minst en ledare per klubb är med på en genomgång av dagen i föreningslokalen.",
       where: "Föreningslokalen: gå förbi alla omklädningsrum, ta trappan upp och sedan första dörren till vänster." },
   ],
+  // Skridskoslipning – visas under Info med ring-knappar
+  sharpening: {
+    text: "Vi rekommenderar att alla spelare slipar skridskorna före cupen så att det är klart.",
+    emergency: "Om skridskorna i nödfall behöver slipas om under dagen, kontakta våra materialare:",
+    contacts: [
+      { name: "Jocke", phone: "070 847 04 58", href: "tel:+46708470458" },
+      { name: "Per", phone: "070 307 73 07", href: "tel:+46703077307" },
+    ],
+  },
   // Puckkastning – lyfts fram på startsidan, i schemat och under info
   puckThrow: {
     title: "Puckkastning",

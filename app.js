@@ -101,6 +101,7 @@
     puck: `<svg viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="8" ry="3.5"/><path d="M4 9v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V9"/></svg>`,
     target: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>`,
     shield: `<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/></svg>`,
+    skate: `<svg viewBox="0 0 24 24"><path d="M5 4h5v6l7 2c2 .6 3 1.6 3 3v1H5zM3 20h17a2 2 0 0 0 2-2M8 16v4M15 16v4"/></svg>`,
     print: `<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>`,
   };
 
@@ -797,6 +798,11 @@
       </section>
       ${(C.morning || []).length ? `<section class="card info-card morning"><h3>${ICON.cal} Samling på morgonen</h3>
         <div class="morning-list">${C.morning.map((m) => `<div class="morning-item"><span class="mtime">${esc(m.time)}</span><div><b>${esc(m.title)}</b><div>${esc(m.text)}</div>${m.where ? `<p class="note">${ICON.pin}<span>${esc(m.where)}</span></p>` : ""}</div></div>`).join("")}</div>
+      </section>` : ""}
+      ${C.sharpening ? `<section class="card info-card"><h3>${ICON.skate} Skridskoslipning</h3>
+        <p style="margin:0 0 10px"><b>${esc(C.sharpening.text)}</b></p>
+        <p style="margin:0 0 12px">${esc(C.sharpening.emergency)}</p>
+        <div class="btn-row">${C.sharpening.contacts.map((c) => `<a class="btn call" href="${esc(c.href)}">${ICON.phone}<span>Ring ${esc(c.name)}<small>${esc(c.phone)}</small></span></a>`).join("")}</div>
       </section>` : ""}
       ${puckBanner(false)}
       <div class="grid grid-2">
