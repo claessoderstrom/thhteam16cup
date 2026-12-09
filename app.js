@@ -100,6 +100,7 @@
     door: `<svg viewBox="0 0 24 24"><path d="M5 21V4a1 1 0 0 1 1-1h9l4 2v16M3 21h18M12 12h.01"/></svg>`,
     puck: `<svg viewBox="0 0 24 24"><ellipse cx="12" cy="9" rx="8" ry="3.5"/><path d="M4 9v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V9"/></svg>`,
     target: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>`,
+    shield: `<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/></svg>`,
     print: `<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>`,
   };
 
@@ -684,45 +685,77 @@
     }
 
     const D = funk.data;
-    const cnt = (id) => (D.teams || {})[id] || {};
     const num = (n) => (n == null || n === "" ? null : +n);
-    const sum = (ids, k) => ids.reduce((a, id) => a + (num(cnt(id)[k]) || 0), 0);
-    const missing = (ids) => ids.filter((id) => num(cnt(id).players) == null || num(cnt(id).leaders) == null);
-    const fmt = (ids, k) => `${missing(ids).length ? "minst " : ""}${sum(ids, k)}`;
-    const show = (n) => (num(n) == null ? `<span class="tbd">–</span>` : num(n));
+    const clubs = clubList();
+    const clubOf = (id) => team(id).club;
+    const cd = (club) => (D.clubs || {})[club] || {};
+    const cname = (club) => (club === "THH" ? "Tyresö Hanviken Hockey" : club);
+    // Klubbens antal fördelas jämnt på klubbens lag (resten på de första lagen).
+    const perTeam = (id, k) => {
+      const tot = num(cd(clubOf(id))[k]); if (tot == null) return null;
+      const ids = clubs.find((c) => c.club === clubOf(id)).ids, i = ids.indexOf(id);
+      return Math.floor(tot / ids.length) + (i < tot % ids.length ? 1 : 0);
+    };
+    const est = (id) => clubs.find((c) => c.club === clubOf(id)).ids.length > 1;
+    const show = (n, approx) => (n == null ? `<span class="tbd">–</span>` : `${approx ? "≈" : ""}${n}`);
+    const sumT = (ids, k) => ids.reduce((a, id) => a + (perTeam(id, k) || 0), 0);
+    const missT = (ids) => ids.some((id) => perTeam(id, "players") == null || perTeam(id, "leaders") == null);
+    const approxT = (ids) => {
+      // Ungefärligt om någon klubb bara har en del av sina lag i gruppen.
+      const by = {}; ids.forEach((id) => { by[clubOf(id)] = (by[clubOf(id)] || 0) + 1; });
+      return Object.keys(by).some((c) => by[c] < clubs.find((x) => x.club === c).ids.length);
+    };
+    const totals = (ids) => { const pre = missT(ids) ? "minst " : approxT(ids) ? "≈ " : "";
+      return `<div class="funk-tot"><span><b>${pre}${sumT(ids, "players")}</b> spelare</span><span><b>${pre}${sumT(ids, "leaders")}</b> ledare</span><span><b>${pre}${sumT(ids, "players") + sumT(ids, "leaders")}</b> totalt</span></div>`; };
     const allIds = Object.keys(C.teams);
-    const totalsRow = (ids) => `<div class="funk-tot"><span><b>${fmt(ids, "players")}</b> spelare</span><span><b>${fmt(ids, "leaders")}</b> ledare</span><span><b>${missing(ids).length ? "minst " : ""}${sum(ids, "players") + sum(ids, "leaders")}</b> totalt</span></div>`;
-    const teamLine = (id, extra = "") => `<div class="funk-row"><a href="#lag/${id}" class="funk-team">${avatar(id)}<span>${esc(teamName(id))}</span></a>${extra}<span class="funk-n">${show(cnt(id).players)}<small>spel.</small></span><span class="funk-n">${show(cnt(id).leaders)}<small>led.</small></span></div>`;
-    const span = (id) => { const g = gamesFor(id); return g.length ? `${g[0].round.start}–${g[g.length - 1].round.end}` : ""; };
+    const P = clubs.reduce((a, c) => a + (num(cd(c.club).players) || 0), 0), L = clubs.reduce((a, c) => a + (num(cd(c.club).leaders) || 0), 0);
+    const missingClubs = clubs.filter((c) => num(cd(c.club).players) == null || num(cd(c.club).leaders) == null);
+    const pre = missingClubs.length ? "minst " : "";
+    const allergyFor = (club) => cd(club).allergies ? `<div class="funk-allergy">⚠️ ${esc(cd(club).allergies)}</div>` : "";
 
     const lunches = C.schedule.filter((e) => e.type === "lunch");
     const rooms = {};
-    for (const id of allIds) { const r = lockerFor(team(id).club) || "Ej tilldelat"; (rooms[r] = rooms[r] || []).push(id); }
+    for (const { club } of clubs) { const r = lockerFor(club) || "Ej tilldelat"; (rooms[r] = rooms[r] || []).push(club); }
     const roomKeys = Object.keys(rooms).sort((a, b) => (a === "Ej tilldelat") - (b === "Ej tilldelat") || a.localeCompare(b, "sv", { numeric: true }));
-    const miss = missing(allIds);
+    const clubSpan = (club) => { const g = clubs.find((c) => c.club === club).ids.flatMap(gamesFor).map((x) => x.round);
+      return `${g.map((r) => r.start).sort()[0]}–${g.map((r) => r.end).sort().pop()}`; };
     const times = C.schedule.filter((e) => e.type !== "round" && e.type !== "lunch");
+    const contacts = (D.contacts || []).concat(clubs.filter((c) => cd(c.club).contact || cd(c.club).email)
+      .map((c) => ({ name: cd(c.club).contact || "", role: cname(c.club), email: cd(c.club).email, phone: cd(c.club).phone })));
 
     app.innerHTML = `<div class="stack funk">
       <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
-      ${miss.length ? `<div class="funk-warn">${ICON.target}<span><b>${miss.length} av ${allIds.length} lag</b> saknar antal spelare eller ledare – summorna nedan är därför minimivärden.</span></div>` : ""}
+      ${missingClubs.length ? `<div class="funk-warn">${ICON.target}<span>Antal saknas för <b>${missingClubs.map((c) => esc(c.club)).join(", ")}</b> – summorna är därför minimivärden.</span></div>` : ""}
       <section class="stats">
         <div class="card stat"><b>${allIds.length}</b><span>lag</span></div>
-        <div class="card stat"><b>${fmt(allIds, "players")}</b><span>spelare</span></div>
-        <div class="card stat"><b>${fmt(allIds, "leaders")}</b><span>ledare</span></div>
-        <div class="card stat"><b>${miss.length ? "minst " : ""}${sum(allIds, "players") + sum(allIds, "leaders")}</b><span>personer</span></div>
+        <div class="card stat"><b>${pre}${P}</b><span>spelare</span></div>
+        <div class="card stat"><b>${pre}${L}</b><span>ledare</span></div>
+        <div class="card stat"><b>${pre}${P + L}</b><span>personer</span></div>
+      </section>
+
+      <section class="card info-card"><h3>${ICON.shield} Klubbar</h3>
+        <div class="funk-list">${clubs.map(({ club, ids }) => `<div class="funk-row">
+          <span class="funk-team">${avatar(ids[0])}<span>${esc(cname(club))}<small>${ids.length} lag</small></span></span>
+          <span class="funk-n">${show(num(cd(club).players))}<small>spel.</small></span><span class="funk-n">${show(num(cd(club).leaders))}<small>led.</small></span></div>${allergyFor(club)}`).join("")}
+          <div class="funk-tot"><span><b>${pre}${P}</b> spelare</span><span><b>${pre}${L}</b> ledare</span><span><b>${pre}${P + L}</b> totalt</span></div></div>
       </section>
 
       <section class="card info-card"><h3>${ICON.food} Lunchsittningar</h3>
         <div class="funk-list">${lunches.map((l) => { const ids = l.teams.map(([t]) => t); return `<div class="funk-block">
           <div class="funk-head"><b>Kl ${l.start}</b><span>${ids.length} lag</span></div>
-          ${ids.map((id) => teamLine(id)).join("")}${totalsRow(ids)}</div>`; }).join("")}</div>
+          ${ids.map((id) => `<div class="funk-row"><a href="#lag/${id}" class="funk-team">${avatar(id)}<span>${esc(teamName(id))}</span></a>
+            <span class="funk-n">${show(perTeam(id, "players"), est(id))}<small>spel.</small></span><span class="funk-n">${show(perTeam(id, "leaders"), est(id))}<small>led.</small></span></div>${allergyFor(clubOf(id))}`).join("")}
+          ${totals(ids)}</div>`; }).join("")}</div>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">≈ = klubbens antal är fördelat jämnt på klubbens lag.</p>
       </section>
 
       <section class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
-        <div class="funk-list">${roomKeys.map((r) => { const ids = rooms[r]; return `<div class="funk-block${r === "Ej tilldelat" ? " tbd" : ""}">
-          <div class="funk-head"><b>${r === "Ej tilldelat" ? "Ej tilldelat än" : `Rum ${esc(r)}`}</b><span>${ids.length} lag</span></div>
-          ${ids.map((id) => teamLine(id, `<span class="funk-time">${span(id)}</span>`)).join("")}${totalsRow(ids)}</div>`; }).join("")}</div>
-        <p class="muted" style="font-size:13px;margin:10px 0 0">Tiden visar lagets första nedsläpp och sista matchslut.</p>
+        <div class="funk-list">${roomKeys.map((r) => { const cl = rooms[r]; const ids = cl.flatMap((c) => clubs.find((x) => x.club === c).ids); return `<div class="funk-block${r === "Ej tilldelat" ? " tbd" : ""}">
+          <div class="funk-head"><b>${r === "Ej tilldelat" ? "Ej tilldelat än" : `Rum ${esc(r)}`}</b><span>${cl.length} ${cl.length === 1 ? "klubb" : "klubbar"} · ${ids.length} lag</span></div>
+          ${cl.map((club) => `<div class="funk-row"><span class="funk-team">${avatar(clubs.find((x) => x.club === club).ids[0])}<span>${esc(cname(club))}<small>${clubs.find((x) => x.club === club).ids.length} lag · ${clubSpan(club)}</small></span></span>
+            <span class="funk-n">${show(num(cd(club).players))}<small>spel.</small></span><span class="funk-n">${show(num(cd(club).leaders))}<small>led.</small></span></div>`).join("")}
+          ${totals(ids)}</div>`; }).join("")}</div>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">Tiden visar klubbens första nedsläpp och sista matchslut.</p>
       </section>
 
       <section class="card info-card"><h3>${ICON.cal} Hålltider</h3>
@@ -735,13 +768,9 @@
         </div>
       </section>
 
-      ${(D.shifts || []).length ? `<section class="card info-card"><h3>${ICON.star} Bemanning</h3>
-        <div class="funk-list">${D.shifts.map((x) => `<div class="funk-row"><span class="funk-team"><span><b>${esc(x.task)}</b><small>${esc(x.time || "")}</small></span></span>
-          <span class="${x.who ? "funk-who" : "funk-who tbd"}">${x.who ? esc(x.who) : "Ej bemannat"}</span></div>`).join("")}</div></section>` : ""}
-
-      ${(D.contacts || []).length ? `<section class="card info-card"><h3>${ICON.phone} Kontakter</h3>
-        <div class="funk-list">${D.contacts.map((x) => `<div class="funk-row"><span class="funk-team"><span><b>${esc(x.name)}</b><small>${esc(x.role || "")}</small></span></span>
-          ${x.phone ? `<a class="btn ghost" style="padding:6px 12px" href="tel:${esc(x.phone.replace(/[^+\d]/g, ""))}">${ICON.phone} ${esc(x.phone)}</a>` : ""}</div>`).join("")}</div></section>` : ""}
+      ${contacts.length ? `<section class="card info-card"><h3>${ICON.phone} Kontakter</h3>
+        <div class="funk-list">${contacts.map((x) => `<div class="funk-row wrap"><span class="funk-team"><span><b>${esc(x.name || "–")}</b><small>${esc(x.role || "")}</small></span></span>
+          <span class="funk-actions">${x.phone ? `<a class="btn ghost" href="tel:${esc(x.phone.replace(/[^+\d]/g, ""))}">${ICON.phone} ${esc(x.phone)}</a>` : ""}${x.email ? `<a class="btn ghost" href="mailto:${esc(x.email)}">${ICON.mail} ${esc(x.email)}</a>` : ""}</span></div>`).join("")}</div></section>` : ""}
 
       ${(D.notes || []).length ? `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
       ${D.updated ? `<p class="muted" style="font-size:12.5px;text-align:center;margin:0">Uppdaterad ${esc(D.updated)}</p>` : ""}

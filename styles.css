@@ -498,3 +498,9 @@ h2.section-title::after {
 .funk-times div { display: grid; padding: 8px 10px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
 .funk-times span { color: var(--muted); font-size: 13px; }
 @media (prefers-color-scheme: dark) { .funk-warn { background: rgba(241,207,143,.12); color: #f1cf8f; border-color: rgba(241,207,143,.35); } }
+.funk-allergy { font-size: 13px; color: #8a4b00; background: #fff1d6; border: 1px solid #f1cf8f; border-radius: 8px; padding: 4px 8px; margin: -2px 0 2px 36px; }
+.funk-row.wrap { flex-wrap: wrap; }
+.funk-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.funk-actions .btn { padding: 6px 12px; font-size: 13px; word-break: break-all; }
+@media (prefers-color-scheme: dark) { .funk-allergy { background: rgba(241,207,143,.12); color: #f1cf8f; border-color: rgba(241,207,143,.35); } }
+.funk-row.wrap .funk-team { flex: 1 1 100%; }
