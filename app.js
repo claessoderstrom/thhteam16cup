@@ -166,6 +166,22 @@
       : `${esc(games[0].j.color.toLowerCase())} tröja hela dagen`;
   }
 
+  // Kartknappar: Google Maps och Apple Maps med respektive logga, likadan stil
+  const GMAPS_LOGO = `<svg class="map-logo" viewBox="0 0 24 24" aria-hidden="true">
+    <defs><clipPath id="gm-pin"><path d="M12 1.5a7.5 7.5 0 0 0-7.5 7.5c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9A7.5 7.5 0 0 0 12 1.5z"/></clipPath></defs>
+    <g clip-path="url(#gm-pin)"><rect x="0" y="0" width="12" height="9" fill="#1a73e8"/><rect x="12" y="0" width="12" height="9" fill="#ea4335"/>
+    <rect x="0" y="9" width="12" height="15" fill="#fbbc04"/><rect x="12" y="9" width="12" height="15" fill="#34a853"/>
+    </g><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>`;
+  const AMAPS_LOGO = `<svg class="map-logo" viewBox="0 0 24 24" aria-hidden="true">
+    <defs><clipPath id="am-sq"><rect x="1" y="1" width="22" height="22" rx="5.5"/></clipPath></defs>
+    <g clip-path="url(#am-sq)"><rect x="0" y="0" width="24" height="24" fill="#f2efe6"/><path d="M0 0h11L0 11z" fill="#a8d88a"/><path d="M24 24H13l11-11z" fill="#a8d88a"/>
+    <path d="M-2 19 26 5" stroke="#fff" stroke-width="4"/><path d="M-2 19 26 5" stroke="#f5b400" stroke-width="1.6"/>
+    <path d="M7 -2v28" stroke="#fff" stroke-width="3"/></g>
+    <path d="m16.5 9.5-5 1.8 2.2.8.8 2.2z" fill="#1a73e8" stroke="#1a73e8" stroke-width="1.2" stroke-linejoin="round"/>
+    <rect x="1" y="1" width="22" height="22" rx="5.5" fill="none" stroke="rgba(0,0,0,.12)" stroke-width=".8"/></svg>`;
+  const mapButtons = (v) => `<a class="btn map-btn" href="${esc(v.googleMaps)}" target="_blank" rel="noopener">${GMAPS_LOGO}Google Maps</a>
+    <a class="btn map-btn" href="${esc(v.appleMaps)}" target="_blank" rel="noopener">${AMAPS_LOGO}Apple Maps</a>`;
+
   // ---------- components ----------
   function teamRow(id, jersey) {
     const t = team(id);
@@ -356,7 +372,7 @@
       <section class="grid grid-2">
         <a class="card cta" href="#schema" style="text-decoration:none"><div><h3>Spelschema</h3><p class="muted" style="margin:4px 0 0">Alla matcher, spolningar och luncher</p></div><span class="btn">Visa schema</span></a>
         <div class="card cta"><div><h3>${ICON.pin} ${esc(C.venue.name)}</h3><p class="muted" style="margin:4px 0 0">${esc(C.venue.address)} · gratis parkering</p></div>
-          <div class="btn-row"><a class="btn gold" href="${esc(C.venue.googleMaps)}" target="_blank" rel="noopener">Google Maps</a><a class="btn ghost" href="${esc(C.venue.appleMaps)}" target="_blank" rel="noopener">Apple Kartor</a></div></div>
+          <div class="btn-row">${mapButtons(C.venue)}</div></div>
       </section>
       <a class="card cta" href="#info" style="text-decoration:none"><div><h3>Bra att veta</h3><p class="muted" style="margin:4px 0 0">Samling 08:00, ledargenomgång 08:15, omklädningsrum, mat &amp; kontakt</p></div><span class="btn ghost">Info →</span></a>
     </div>`;
@@ -791,8 +807,7 @@
           <div class="muted">${esc(v.address)}</div><div style="margin-top:4px;font-weight:600">Lördag 9 januari 2027 · ${C.schedule[0].start}–${rounds[rounds.length - 1].end}</div></div>
         </div>
         <div class="btn-row" style="margin-top:14px">
-          <a class="btn" href="${esc(v.googleMaps)}" target="_blank" rel="noopener">${ICON.pin} Google Maps</a>
-          <a class="btn ghost" href="${esc(v.appleMaps)}" target="_blank" rel="noopener">${ICON.pin} Apple Kartor</a>
+          ${mapButtons(v)}
         </div>
         <p class="note">${ICON.car}<span><b>Parkering:</b> ${esc(v.parking)}</span></p>
       </section>

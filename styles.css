@@ -513,3 +513,10 @@ input, select, textarea, .select { font-size: 16px; }
 .btn.call { display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; }
 .btn.call span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
 .btn.call small { font-weight: 600; opacity: .85; font-size: 12.5px; }
+.btn.map-btn { background: #fff; color: #1f2937; border: 1.5px solid var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.06); gap: 9px; }
+.btn.map-btn:hover { border-color: var(--gold); }
+.btn.map-btn .map-logo { width: 22px; height: 22px; stroke: none; fill: initial; flex: none; }
+@media (prefers-color-scheme: dark) { .btn.map-btn { background: #fff; color: #1f2937; } }
+.btn.map-btn { flex: 1 1 0; justify-content: center; white-space: nowrap; padding: 11px 12px; min-width: 0; }
+.btn-row:has(.map-btn) { flex-wrap: nowrap; }
+@media (max-width: 380px) { .btn-row:has(.map-btn) { flex-wrap: wrap; } .btn.map-btn { flex: 1 1 100%; } }
