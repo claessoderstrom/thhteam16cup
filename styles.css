@@ -548,3 +548,7 @@ input, select, textarea, .select { font-size: 16px; }
   .msg { background: #12233f; border-color: #2c5596; color: #dce8ff; }
   .msg.urgent { background: #3a1218; border-color: #8a2a38; color: #ffdfe3; }
 }
+.funk-admin { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: var(--muted); }
+.funk-admin summary { cursor: pointer; font-weight: 600; }
+.funk-admin p { margin: 8px 0 10px; }
+.funk-admin .btn { padding: 7px 14px; font-size: 13.5px; }

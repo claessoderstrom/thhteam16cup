@@ -781,7 +781,7 @@
       <div class="funk-list" style="margin-top:12px">${messages.length ? messages.map((m) => `<div class="funk-row msg-row${m.level === "viktigt" ? " urgent" : ""}">
         <span class="funk-team"><span><b>${msgLabel(m)} · kl ${clock(m.time)}</b><small>${esc(m.text)}</small></span></span>
         <button class="btn ghost" data-del="${esc(m.id)}" ${funk.busy ? "disabled" : ""}>Ta bort</button></div>`).join("") : `<p class="muted" style="margin:0">Inga meddelanden publicerade just nu.</p>`}</div>
-      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter. <button class="linkbtn" id="token-reset">Byt GitHub-nyckel</button></p></section>`;
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter.</p></section>`;
   }
   function bindFunkMessages() {
     const run = async (fn, okText) => {
@@ -806,7 +806,11 @@
       run(() => funkChangeMessages((list) => list.filter((x) => x.id !== b.dataset.del), "Ta bort meddelande"), "Borttaget.");
     }));
     const reset = document.getElementById("token-reset");
-    if (reset) reset.addEventListener("click", () => { funk.token = null; funk.msgStatus = ""; render(); });
+    if (reset) reset.addEventListener("click", () => {
+      if (!confirm("Vill du verkligen byta GitHub-nyckel?\n\nDu behöver ha en ny nyckel redo att klistra in. Den nya nyckeln gäller sedan för alla funktionärer.")) return;
+      funk.token = null; funk.msgStatus = ""; render();
+      window.scrollTo(0, 0);
+    });
     if (funk.token === undefined && !funk.tokenLoading) {
       funk.tokenLoading = true;
       funkLoadToken().then(() => { funk.tokenLoading = false; loadMessages().then(render); });
@@ -934,6 +938,9 @@
           <span class="funk-actions">${x.phone ? `<a class="btn ghost" href="tel:${esc(x.phone.replace(/[^+\d]/g, ""))}">${ICON.phone} ${esc(x.phone)}</a>` : ""}${x.email ? `<a class="btn ghost" href="mailto:${esc(x.email)}">${ICON.mail} ${esc(x.email)}</a>` : ""}</span></div>`).join("")}</div></section>` : ""}
 
       ${(D.notes || []).length ? `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
+      ${funk.token ? `<details class="funk-admin"><summary>Administratör</summary>
+        <p>Byt GitHub-nyckeln bara om den har gått ut eller om repot har flyttats. Meddelanden kan inte publiceras förrän en ny nyckel är inlagd.</p>
+        <button class="btn ghost" id="token-reset">Byt GitHub-nyckel</button></details>` : ""}
       ${D.updated ? `<p class="muted" style="font-size:12.5px;text-align:center;margin:0">Uppdaterad ${esc(D.updated)}</p>` : ""}
     </div>`;
     document.getElementById("funk-out").addEventListener("click", () => { funkLogout(); funk.tried = true; render(); });
