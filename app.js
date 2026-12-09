@@ -802,7 +802,7 @@
       ${C.sharpening ? `<section class="card info-card"><h3>${ICON.skate} Skridskoslipning</h3>
         <p style="margin:0 0 10px"><b>${esc(C.sharpening.text)}</b></p>
         <p style="margin:0 0 12px">${esc(C.sharpening.emergency)}</p>
-        <div class="btn-row">${C.sharpening.contacts.map((c) => `<a class="btn call" href="${esc(c.href)}">${ICON.phone}<span>Ring ${esc(c.name)}<small>${esc(c.phone)}</small></span></a>`).join("")}</div>
+        <div class="btn-row">${C.sharpening.contacts.map((c) => `<a class="btn call" href="${esc(c.href)}">${ICON.phone}<span>Ring ${esc(c.name)}</span></a>`).join("")}</div>
       </section>` : ""}
       ${puckBanner(false)}
       <div class="grid grid-2">
