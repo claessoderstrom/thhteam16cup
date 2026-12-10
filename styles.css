@@ -682,3 +682,6 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .lunch-logos .av { width: 34px; height: 34px; border: 2px solid #fff; margin-left: -10px; background: #fff; }
 .lunch-logos .av:first-child { margin-left: 0; }
 @media (prefers-color-scheme: dark) { .msg.lunch { background: #3a2a10; border-color: #8a6420; color: #ffe8c2; } }
+.msg.puck { background: #e6f6f8; border-color: #6cc3cf; color: #0b4650; }
+.msg-row.puck { border-left: 4px solid #2a9fb0; padding-left: 8px; }
+@media (prefers-color-scheme: dark) { .msg.puck { background: #0f3338; border-color: #2a7c88; color: #d4f3f7; } }
