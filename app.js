@@ -794,6 +794,12 @@
   // Kategorier: info (📣), viktigt (⚠️) och puck (🏒 puckkastningen)
   const MSG_LEVELS = { info: { label: "Meddelande", ico: "📣", cls: "", push: "📣 THH Cup" }, viktigt: { label: "Viktigt", ico: "⚠️", cls: " urgent", push: "⚠️ Viktigt – THH Cup" },
     puck: { label: "Puckkastning", ico: "🏒", cls: " puck", push: "🏒 Puckkastning – THH Cup" } };
+  // Exempeltext i skrivrutan per kategori
+  const MSG_PH = {
+    info: "T.ex. Glöm inte att ta med allt från omklädningsrummen innan ni går hem.",
+    viktigt: "T.ex. Spelet på plan 2 är tillfälligt stoppat – mer information kommer.",
+    puck: "T.ex. Puckkastningen börjar kl 14:57 – glöm inte att köpa puckar!",
+  };
   const lvl = (m) => MSG_LEVELS[m.level] || MSG_LEVELS.info;
   const msgLabel = (m) => lvl(m).label;
   // Lunchruta i appen: från 5 min före till 20 min in i sittningen, för lagen man följer
@@ -1010,7 +1016,7 @@
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Kontrollerar…" : "Koppla"}</button></form>${status}</section>`;
     return `<section class="card info-card funk-msg"><h3>📣 Meddelanden till alla i appen</h3>
       <form id="msg-form" class="funk-form col">
-        <textarea class="select" name="text" rows="3" maxlength="240" placeholder="T.ex. Glöm inte att hämta upp kvarglömda saker i omklädningsrummen innan ni går hem. Välj 🏒 Puckkastning för info om puckkastningen." required></textarea>
+        <textarea class="select" name="text" rows="3" maxlength="240" placeholder="${esc(MSG_PH.info)}" required></textarea>
         <div class="funk-level"><label><input type="radio" name="level" value="info" checked> 📣 Information</label><label><input type="radio" name="level" value="viktigt"> ⚠️ Viktigt</label><label><input type="radio" name="level" value="puck"> 🏒 Puckkastning</label></div>
         ${notifyBox()}
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Publicerar…" : "Publicera"}</button>
@@ -1049,6 +1055,8 @@
         (n) => `Tiderna är tillbaka enligt ursprungligt schema.${sentText(n)}`);
     });
     const mf = document.getElementById("msg-form");
+    const setPh = () => { const ta = mf && mf.querySelector("textarea"), r = mf && mf.querySelector("[name=level]:checked"); if (ta && r) ta.placeholder = MSG_PH[r.value] || MSG_PH.info; };
+    if (mf) mf.querySelectorAll("[name=level]").forEach((r) => r.addEventListener("change", setPh));
     if (mf) mf.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const fd = new FormData(mf), text = String(fd.get("text")).trim(), level = MSG_LEVELS[fd.get("level")] ? fd.get("level") : "info";
@@ -1063,7 +1071,7 @@
       const m = messages.find((x) => x.id === b.dataset.edit), ta = mf && mf.querySelector("textarea");
       if (!m || !ta) return;
       ta.value = m.text;
-      const r = mf.querySelector(`[name=level][value="${MSG_LEVELS[m.level] ? m.level : "info"}"]`); if (r) r.checked = true;
+      const r = mf.querySelector(`[name=level][value="${MSG_LEVELS[m.level] ? m.level : "info"}"]`); if (r) { r.checked = true; setPh(); }
       ta.scrollIntoView({ behavior: "smooth", block: "center" });
       ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     }));
