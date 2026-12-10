@@ -898,8 +898,8 @@
     if (!r.ok) throw new Error("Notistjänsten svarade " + r.status);
     return r.json();
   }
-  async function funkNotify(title, body, url) {
-    const { id } = await funkPushApi("/send", { title, body, url: url || "./" });
+  async function funkNotify(title, body, url, extra) {
+    const { id } = await funkPushApi("/send", { title, body, url: url || "./", ...(extra || {}) });
     let cursor = null, sent = 0, guard = 0;
     do { const r = await funkPushApi("/push", { id, cursor }); sent += r.sent; cursor = r.next; } while (cursor && ++guard < 200);
     funk.subscribers = undefined;
@@ -909,35 +909,41 @@
   const sentText = (n) => (n == null ? "" : n ? ` Notis skickad till ${n} ${n === 1 ? "telefon" : "telefoner"}.` : " Ingen har slagit på notiser ännu.");
   const notifyOrWarn = (fn) => fn().catch(() => { throw new Error("Publicerat i appen, men notisen kunde inte skickas."); });
 
-  // Lunchnotis per sittning (skickas manuellt av funktionär när det är dags)
-  const LUNCH_SENT = "thhcup.lunchSent";
-  const lunchSent = () => { try { return JSON.parse(localStorage.getItem(LUNCH_SENT)) || {}; } catch (e) { return {}; } };
+  // Lunchnotiser: skickas automatiskt av notistjänsten 5 min före varje sittning (med tidsjusteringen).
+  // Här syns läget, och en funktionär kan skicka för hand om det behövs.
   const lunchKey = (l) => l.teams.map(([t]) => t).join(",");
   const lunchText = (l) => {
     const names = l.teams.map(([t]) => teamName(t));
     const list = names.length > 1 ? names.slice(0, -1).join(", ") + " och " + names[names.length - 1] : names[0];
     return `Nu är det lunch för ${list} i föreningslokalen (samma lokal som ledargenomgången). Det är lite kort om tid – kom direkt så hinner alla äta!`;
   };
+  function loadLunchPlan() {
+    if (!PUSH || !pushKey() || funk.lunchLoading) return;
+    funk.lunchLoading = true;
+    funkPushApi("/lunch").then((r) => { funk.lunchPlan = r; }).catch(() => { funk.lunchPlan = null; })
+      .then(() => { funk.lunchLoading = false; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus")) render(); });
+  }
   function lunchNotifyRow(l) {
     if (!PUSH || !pushKey()) return "";
-    const sent = lunchSent()[lunchKey(l)];
-    return `<div class="lunch-notify">${sent ? `<span class="ok">✓ Notis skickad kl ${esc(sent)}</span>` : `<span class="muted">🍽️ Ingen lunchnotis skickad</span>`}
-      <button class="btn ${sent ? "ghost" : ""}" data-lunch="${esc(lunchKey(l))}" ${funk.busy ? "disabled" : ""}>${sent ? "Skicka igen" : "🍽️ Skicka lunchnotis"}</button></div>
+    const it = funk.lunchPlan && funk.lunchPlan.items && funk.lunchPlan.items.find((x) => x.key === lunchKey(l));
+    const sent = it && it.sent;
+    const at = fmtMin(toMin(l.start) - 5);
+    return `<div class="lunch-notify">${sent ? `<span class="ok">✓ Lunchnotis skickad kl ${esc(sent)}</span>` : `<span>⏰ 🍽️ Notis skickas automatiskt kl <b>${at}</b></span>`}
+      <button class="btn ghost" data-lunch="${esc(lunchKey(l))}" ${funk.busy ? "disabled" : ""}>${sent ? "Skicka igen" : "Skicka nu"}</button></div>
       ${funk.lunchStatus && funk.lunchStatus.key === lunchKey(l) ? `<p class="funk-status${funk.lunchStatus.err ? " err" : ""}">${esc(funk.lunchStatus.text)}</p>` : ""}`;
   }
   function bindLunchNotify() {
+    if (funk.lunchPlan === undefined) loadLunchPlan();
     app.querySelectorAll("[data-lunch]").forEach((b) => b.addEventListener("click", async () => {
       const l = C.schedule.find((e) => e.type === "lunch" && lunchKey(e) === b.dataset.lunch); if (!l) return;
       const text = lunchText(l);
-      if (!confirm(`Skicka lunchnotis till alla som har notiser på?\n\n🍽️ Dags för lunch!\n${text}`)) return;
+      if (!confirm(`Skicka lunchnotisen nu, till alla som har notiser på?\n\n🍽️ Lunch kl ${l.start}\n${text}\n\n(Den automatiska notisen för sittningen skickas då inte.)`)) return;
       funk.busy = true; funk.lunchStatus = null; render();
       try {
-        const n = await funkNotify("🍽️ Dags för lunch!", text, "./#schema");
-        const s = lunchSent(); s[lunchKey(l)] = clock(new Date().toISOString());
-        try { localStorage.setItem(LUNCH_SENT, JSON.stringify(s)); } catch (e) {}
+        const n = await funkNotify(`🍽️ Lunch kl ${l.start}`, text, "./#schema", { tag: "lunch-" + lunchKey(l), renotify: true, mark: lunchKey(l) });
         funk.lunchStatus = { key: lunchKey(l), text: sentText(n).trim() };
       } catch (e) { funk.lunchStatus = { key: lunchKey(l), err: true, text: "Notisen kunde inte skickas – försök igen." }; }
-      funk.busy = false; render();
+      funk.busy = false; funk.lunchPlan = undefined; render();
     }));
   }
 

@@ -1,0 +1,52 @@
+{
+  "date": "2027-01-09",
+  "lead": 5,
+  "lunch": [
+    {
+      "key": "thh1,vasby1,foc1",
+      "start": "11:00",
+      "teams": [
+        "THH 1",
+        "Väsby Hockey 1",
+        "FOC Farsta"
+      ]
+    },
+    {
+      "key": "jarna3,vallentuna2,thh2",
+      "start": "12:00",
+      "teams": [
+        "Järna SK 3",
+        "Vallentuna Hockey 2",
+        "THH 2"
+      ]
+    },
+    {
+      "key": "jarna1,haninge2,viggbyholm2,jarna2",
+      "start": "12:25",
+      "teams": [
+        "Järna SK 1",
+        "Haninge Anchors 2",
+        "Viggbyholm 2",
+        "Järna SK 2"
+      ]
+    },
+    {
+      "key": "vasby2,viggbyholm1,vallentuna1",
+      "start": "12:50",
+      "teams": [
+        "Väsby Hockey 2",
+        "Viggbyholm 1",
+        "Vallentuna Hockey 1"
+      ]
+    },
+    {
+      "key": "dif1,haninge1,thh3",
+      "start": "13:15",
+      "teams": [
+        "Djurgårdens IF",
+        "Haninge Anchors 1",
+        "THH 3"
+      ]
+    }
+  ]
+}

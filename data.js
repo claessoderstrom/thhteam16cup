@@ -184,7 +184,7 @@ window.CUP = {
     { type: "round", no: 4, start: "10:43", end: "11:00", games: [
       [1, "A", "haninge1", "jarna3"],
       [2, "B", "vasby2", "viggbyholm1"] ] },
-    // Lunch: [lag, nästa match] – null = klara för dagen. Fem sittningar à 25 min som inte överlappar (max ca 35 personer).
+    // Lunch: [lag, nästa match] – null = klara för dagen. Kör "node tools/build-notify.mjs" efter ändringar (automatiska lunchnotiser). Fem sittningar à 25 min som inte överlappar (max ca 35 personer).
     { type: "lunch", start: "11:00", teams: [
       ["thh1", "12:18"], ["vasby1", "12:42"], ["foc1", "13:45"] ] },
     { type: "round", no: 5, start: "11:07", end: "11:32", games: [

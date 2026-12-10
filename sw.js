@@ -1,5 +1,5 @@
 // Offline support: network first, fall back to cache (bra när täckningen i ishallen är dålig).
-const CACHE = "thhcup-v69";
+const CACHE = "thhcup-v70";
 const FILES = ["./", "index.html", "styles.css", "data.js", "app.js", "manifest.webmanifest", "funk.enc.json",
   "assets/logo.png", "assets/apple-maps.png", "assets/google-maps.png", "assets/vendor/qrcode.js", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png",
   "assets/clubs/vasby.svg", "assets/clubs/dif.svg", "assets/clubs/haninge.svg", "assets/clubs/vallentuna.svg",
@@ -30,7 +30,7 @@ self.addEventListener("push", (e) => {
   const title = d.title || "THH Team 16 Cup";
   e.waitUntil(Promise.all([
     self.registration.showNotification(title, {
-      body: d.body || "", icon: "assets/icon-192.png", tag: d.tag || undefined, renotify: !!d.tag,
+      body: d.body || "", icon: "assets/icon-192.png", tag: d.tag || undefined, renotify: !!(d.tag && d.renotify),
       data: { url: d.url || "./" }, lang: "sv",
     }),
     // Öppna fönster: hämta nya meddelanden/tider direkt (och igen lite senare när sidan hunnit publiceras).

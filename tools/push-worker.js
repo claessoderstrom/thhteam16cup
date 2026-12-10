@@ -7,12 +7,19 @@
 //   POST /send        { title, body, url, tag }   – (admin) skapar ett utskick, svarar { id }
 //   POST /push        { id, cursor }              – (admin) skickar till nästa omgång telefoner
 //   GET  /stats                                    – (admin) antal telefoner
+//   GET  /lunch?at=ISO-tid                         – (admin) lunchnotisernas läge (provkörning, skickar inget)
+// Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
+// data.js med tools/build-notify.mjs) och messages.json (tidsjusteringen) från appens adress och skickar
+// "🍽️ Lunch" ca 5 min före varje sittning, en gång per sittning. Gör bara något på cupdagen (CUP_DATE).
 
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const ub64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 const concat = (...a) => { const out = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of a) { out.set(x, o); o += x.length; } return out; };
 const BATCH = 10;
+const SITE = "https://claessoderstrom.github.io/thhteam16cup/";
+const SELF = "https://thh-cup-push.thhcup.workers.dev";
+const CUP_DATE = "2027-01-09";
 
 async function hkdf(salt, ikm, info, len) {
   const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
@@ -63,7 +70,74 @@ function cors(req) {
 }
 const json = (req, data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", ...cors(req) } });
 
+// ---------- automatiska lunchnotiser ----------
+const pad = (n) => String(n).padStart(2, "0");
+const toMin = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+const hm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+export function sthlm(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(d).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
+}
+async function getJson(env, file) {
+  const r = await fetch(`${env.SITE_URL || SITE}${file}?ts=${Date.now()}`, { headers: { "Cache-Control": "no-cache" }, cf: { cacheTtl: 0 } });
+  if (!r.ok) throw new Error(`${file}: ${r.status}`);
+  return r.json();
+}
+const listText = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " och " + a[a.length - 1] : a[0] || "");
+export const lunchMessage = (it) => ({
+  title: `🍽️ Lunch kl ${it.start}`,
+  body: `Snart lunch för ${listText(it.teams)} i föreningslokalen (samma lokal som ledargenomgången). Det är lite kort om tid – kom i tid så hinner alla äta!`,
+  url: "./#schema", tag: "lunch-" + it.key,
+});
+// Räknar ut varje sittnings tid med tidsjusteringen (samma regel som appen: allt som startar efter
+// tidpunkten då justeringen publicerades flyttas) och om det är dags att skicka.
+export function lunchPlan(cfg, msgs, sent, now) {
+  const t = sthlm(now), d = (msgs && msgs.delay) || {};
+  const min = Number.isFinite(+d.min) ? Math.max(-120, Math.min(240, Math.round(+d.min))) : 0;
+  const s0 = min && /^\d\d:\d\d$/.test(d.since || "") ? toMin(d.since) : 0;
+  const cupDay = t.date === cfg.date, lead = cfg.lead || 5;
+  return { date: t.date, now: hm(t.min), cupDay, delay: min, items: cfg.lunch.map((l) => {
+    const start = toMin(l.start) + (min && toMin(l.start) > s0 ? min : 0), at = start - lead;
+    // Skickas från 5 min före och fram till 10 min efter start (om en minut skulle missas).
+    return { key: l.key, teams: l.teams, start: hm(start), at: hm(at), sent: sent[l.key] || null,
+      due: cupDay && !sent[l.key] && t.min >= at && t.min < start + 10 };
+  }) };
+}
+async function createMsg(env, m) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  await env.SUBS.put("msg:" + id, JSON.stringify({ title: String(m.title).slice(0, 80), body: String(m.body).slice(0, 300), url: m.url || "./", tag: m.tag || id, renotify: !!m.renotify, time: new Date().toISOString() }), { expirationTtl: 3600 });
+  return id;
+}
+const getSent = async (env) => (await env.SUBS.get("lunchsent", "json")) || {};
+async function markSent(env, key, how) {
+  const s = await getSent(env); s[key] = how; await env.SUBS.put("lunchsent", JSON.stringify(s), { expirationTtl: 60 * 60 * 24 * 60 });
+}
+// Skickar ett utskick till alla telefoner, en omgång (BATCH st) per anrop till /push.
+async function pushAll(env, id) {
+  let cursor = null, sent = 0, guard = 0;
+  do {
+    const r = await fetch((env.SELF_URL || SELF) + "/push", { method: "POST", headers: { Authorization: `Bearer ${env.ADMIN_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ id, cursor }) });
+    if (!r.ok) throw new Error("push " + r.status);
+    const j = await r.json(); sent += j.sent || 0; cursor = j.next;
+  } while (cursor && ++guard < 100);
+  return sent;
+}
+export async function runLunch(env, now) {
+  if (sthlm(now).date !== (env.CUP_DATE || CUP_DATE)) return { skipped: "inte cupdag" };
+  const [cfg, msgs, sent] = await Promise.all([getJson(env, "notify.json"), getJson(env, "messages.json").catch(() => ({})), getSent(env)]);
+  const plan = lunchPlan(cfg, msgs, sent, now), done = [];
+  for (const it of plan.items.filter((x) => x.due)) {
+    await markSent(env, it.key, `${plan.now} (automatiskt)`); // först – så att den aldrig skickas två gånger
+    done.push({ start: it.start, sent: await pushAll(env, await createMsg(env, lunchMessage(it))) });
+  }
+  return { now: plan.now, done };
+}
+
 export default {
+  async scheduled(ev, env, ctx) {
+    ctx.waitUntil(runLunch(env, new Date(ev.scheduledTime)).catch((e) => console.log("lunch", e && e.message)));
+  },
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     const path = new URL(req.url).pathname;
@@ -87,11 +161,11 @@ export default {
         return json(req, { subscribers: n });
       }
       if (req.method === "POST" && path === "/send") {
-        const { title, body, url, tag } = await req.json();
+        const { title, body, url, tag, renotify, mark } = await req.json();
         if (!title || !body) return json(req, { error: "title and body required" }, 400);
-        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        await env.SUBS.put("msg:" + id, JSON.stringify({ title: String(title).slice(0, 80), body: String(body).slice(0, 300), url: url || "./", tag: tag || id, time: new Date().toISOString() }), { expirationTtl: 3600 });
-        return json(req, { id });
+        // mark = lunchsittningens nyckel: skickad för hand, så den automatiska hoppar över den.
+        if (typeof mark === "string" && mark) await markSent(env, mark.slice(0, 200), `${hm(sthlm(new Date()).min)} (för hand)`);
+        return json(req, { id: await createMsg(env, { title, body, url, tag, renotify }) });
       }
       if (req.method === "POST" && path === "/push") {
         const { id, cursor } = await req.json();
@@ -107,6 +181,16 @@ export default {
           } catch (e) { failed++; }
         }));
         return json(req, { sent, gone, failed, next: l.list_complete ? null : l.cursor });
+      }
+      if (req.method === "GET" && path === "/lunch") {
+        const at = new URL(req.url).searchParams.get("at"), now = at ? new Date(at) : new Date();
+        const [cfg, msgs, sent] = await Promise.all([getJson(env, "notify.json"), getJson(env, "messages.json").catch(() => ({})), getSent(env)]);
+        return json(req, lunchPlan(cfg, msgs, sent, isNaN(now) ? new Date() : now));
+      }
+      if (req.method === "POST" && path === "/selftest") {
+        // Kontroll att tjänsten når sig själv (krävs för att skicka i omgångar från cron).
+        const r = await fetch((env.SELF_URL || SELF) + "/stats", { headers: { Authorization: `Bearer ${env.ADMIN_KEY}` } });
+        return json(req, { status: r.status, body: await r.json().catch(() => null) });
       }
       return json(req, { error: "not found" }, 404);
     } catch (e) {
