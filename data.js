@@ -31,6 +31,8 @@ window.CUP = {
   ],
   food: [
     "Lunch och mellanmål ingår till spelare och ledare.",
+    "Lunchen serveras i föreningslokalen – samma lokal som ledargenomgången på morgonen: gå förbi alla omklädningsrum, ta trappan upp och sedan första dörren till vänster.",
+    "Det är lite kort om tid att äta – varje sittning har ca 25 minuter. Kom i tid till ert lags lunchtid (se ert lag i appen) så att alla hinner äta.",
     "Kafeteria finns i ishallen med försäljning av mat, dryck och annat tilltugg.",
   ],
   // Samling och ledargenomgång på morgonen – visas under Info (och i funktionärsdelens hålltider)

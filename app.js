@@ -659,7 +659,7 @@
         <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="muted" style="font-size:13px">mot</span>${teamRow(opp, jerseyFor(g.round.no, opp))}</div></div></div>` };
     });
     if (lunch) items.push({ at: toMin(lunch.start) + 0.5, html:
-      `<div class="event lunch">${ICON.food}<div><b>Lunch ${lunch.start}</b><div class="lunch-list">${lunch.next ? `Nästa match ${lunch.next}` : "Klara för dagen efter lunchen"}</div></div></div>` });
+      `<div class="event lunch">${ICON.food}<div><b>Lunch ${lunch.start}</b><div class="lunch-list">I föreningslokalen · ca 25 min · ${lunch.next ? `nästa match ${lunch.next}` : "klara för dagen efter lunchen"}</div></div></div>` });
     items.sort((a, b) => a.at - b.at);
 
     const opponents = [...new Set(games.map((g) => (g.home === id ? g.away : g.home)))];
@@ -909,6 +909,38 @@
   const sentText = (n) => (n == null ? "" : n ? ` Notis skickad till ${n} ${n === 1 ? "telefon" : "telefoner"}.` : " Ingen har slagit på notiser ännu.");
   const notifyOrWarn = (fn) => fn().catch(() => { throw new Error("Publicerat i appen, men notisen kunde inte skickas."); });
 
+  // Lunchnotis per sittning (skickas manuellt av funktionär när det är dags)
+  const LUNCH_SENT = "thhcup.lunchSent";
+  const lunchSent = () => { try { return JSON.parse(localStorage.getItem(LUNCH_SENT)) || {}; } catch (e) { return {}; } };
+  const lunchKey = (l) => l.teams.map(([t]) => t).join(",");
+  const lunchText = (l) => {
+    const names = l.teams.map(([t]) => teamName(t));
+    const list = names.length > 1 ? names.slice(0, -1).join(", ") + " och " + names[names.length - 1] : names[0];
+    return `Nu är det lunch för ${list} i föreningslokalen (samma lokal som ledargenomgången). Det är lite kort om tid – kom direkt så hinner alla äta!`;
+  };
+  function lunchNotifyRow(l) {
+    if (!PUSH || !pushKey()) return "";
+    const sent = lunchSent()[lunchKey(l)];
+    return `<div class="lunch-notify">${sent ? `<span class="ok">✓ Notis skickad kl ${esc(sent)}</span>` : `<span class="muted">🍽️ Ingen lunchnotis skickad</span>`}
+      <button class="btn ${sent ? "ghost" : ""}" data-lunch="${esc(lunchKey(l))}" ${funk.busy ? "disabled" : ""}>${sent ? "Skicka igen" : "🍽️ Skicka lunchnotis"}</button></div>
+      ${funk.lunchStatus && funk.lunchStatus.key === lunchKey(l) ? `<p class="funk-status${funk.lunchStatus.err ? " err" : ""}">${esc(funk.lunchStatus.text)}</p>` : ""}`;
+  }
+  function bindLunchNotify() {
+    app.querySelectorAll("[data-lunch]").forEach((b) => b.addEventListener("click", async () => {
+      const l = C.schedule.find((e) => e.type === "lunch" && lunchKey(e) === b.dataset.lunch); if (!l) return;
+      const text = lunchText(l);
+      if (!confirm(`Skicka lunchnotis till alla som har notiser på?\n\n🍽️ Dags för lunch!\n${text}`)) return;
+      funk.busy = true; funk.lunchStatus = null; render();
+      try {
+        const n = await funkNotify("🍽️ Dags för lunch!", text, "./#schema");
+        const s = lunchSent(); s[lunchKey(l)] = clock(new Date().toISOString());
+        try { localStorage.setItem(LUNCH_SENT, JSON.stringify(s)); } catch (e) {}
+        funk.lunchStatus = { key: lunchKey(l), text: sentText(n).trim() };
+      } catch (e) { funk.lunchStatus = { key: lunchKey(l), err: true, text: "Notisen kunde inte skickas – försök igen." }; }
+      funk.busy = false; render();
+    }));
+  }
+
   function funkDelaySection() {
     if (!funk.token) return "";
     const m = delay.min;
@@ -1110,6 +1142,7 @@
       <section class="card info-card"><h3>${ICON.food} Lunchsittningar</h3>
         <div class="funk-list">${lunches.map((l) => { const ids = l.teams.map(([t]) => t); return `<div class="funk-block">
           <div class="funk-head"><b>Kl ${l.start}</b><span>${ids.length} lag</span></div>
+          ${lunchNotifyRow(l)}
           ${ids.map((id) => `<div class="funk-row"><a href="#lag/${id}" class="funk-team">${avatar(id)}<span>${esc(teamName(id))}</span></a>
             <span class="funk-n">${show(perTeam(id, "players"), est(id))}<small>spel.</small></span><span class="funk-n">${show(perTeam(id, "leaders"), est(id))}<small>led.</small></span></div>${allergyFor(clubOf(id))}`).join("")}
           ${totals(ids)}</div>`; }).join("")}</div>
@@ -1149,6 +1182,7 @@
     </div>`;
     document.getElementById("funk-out").addEventListener("click", () => { funkLogout(); funk.tried = true; render(); });
     bindFunkMessages();
+    bindLunchNotify();
   }
 
   // ---------- QR-kod och affisch ----------

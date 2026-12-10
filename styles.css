@@ -674,3 +674,6 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .msg-edit { background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; font: inherit; }
 .msg-edit:hover small, .msg-edit:focus-visible small { color: var(--ink, inherit); text-decoration: underline; }
 .msg-pen { font-size: 12px; font-weight: 600; color: var(--red, #c8102e); margin-left: 4px; white-space: nowrap; }
+.lunch-notify { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 2px 0 8px; font-size: 13.5px; }
+.lunch-notify .ok { color: #1a7f37; font-weight: 600; }
+.lunch-notify .btn { padding: 6px 12px; font-size: 13px; }
