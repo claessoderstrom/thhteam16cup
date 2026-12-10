@@ -101,6 +101,15 @@
       ]
     }
   ],
+  "scheduled": [
+    {
+      "key": "welcome",
+      "at": "07:55",
+      "title": "🏒 Välkommen till THH Team 16 Cup!",
+      "url": "./#hem",
+      "body": "I dag är det cupdag i Fontanahallen! Samling kl 08:00 och första nedsläpp kl 09:00. Följ ditt lag med ★ i appen så får du en notis 10 min före varje match. Lycka till alla lag – och ha en riktigt rolig dag! 🎉"
+    }
+  ],
   "matchLead": 10,
   "names": {
     "vasby1": "Väsby Hockey 1",

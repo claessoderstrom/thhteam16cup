@@ -11,7 +11,8 @@
 // Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
 // data.js med tools/build-notify.mjs) och messages.json (tidsjusteringen) från appens adress och skickar
 // "🍽️ Lunch" ca 5 min före varje sittning, en gång per sittning. Matchnotiser ("🏒 THH 1 spelar kl 10:18")
-// går 10 min före varje omgång, bara till telefoner som följer något av lagen. Gör bara något på cupdagen (CUP_DATE).
+// går 10 min före varje omgång, bara till telefoner som följer något av lagen. Fasta notiser (scheduled i
+// notify.json, t.ex. välkomstnotisen kl 07:55) går till alla. Gör bara något på cupdagen (CUP_DATE).
 
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -174,6 +175,12 @@ export async function runLunch(env, now) {
   for (const it of plan.items.filter((x) => x.due)) {
     await markSent(env, it.key, `${plan.now} (automatiskt)`); // först – så att den aldrig skickas två gånger
     done.push({ lunch: it.start, sent: await pushAll(env, await createMsg(env, lunchMessage(it))) });
+  }
+  // Fasta notiser (t.ex. välkomstnotisen 07:55): till alla, inom 30 min från klockslaget.
+  const tm = sthlm(now).min;
+  for (const n of (cfg.scheduled || []).filter((x) => cfg.date === sthlm(now).date && !sent[x.key] && tm >= toMin(x.at) && tm < toMin(x.at) + 30)) {
+    await markSent(env, n.key, `${plan.now} (automatiskt)`);
+    done.push({ scheduled: n.key, sent: await pushAll(env, await createMsg(env, { title: n.title, body: n.body, url: n.url, tag: n.key })) });
   }
   for (const it of matchPlan(cfg, msgs, sent, now).filter((x) => x.due)) {
     await markSent(env, it.key, `${plan.now} (automatiskt)`);
