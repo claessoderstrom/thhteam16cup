@@ -8,12 +8,14 @@ const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(new URL("data.js", root), "utf8"), ctx);
 const C = ctx.window.CUP;
 const clubSize = (club) => Object.values(C.teams).filter((t) => t.club === club).length;
+const slug = (c) => c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const teamName = (id) => { const t = C.teams[id]; return clubSize(t.club) > 1 ? `${t.club} ${t.team.replace("Lag ", "")}` : t.club; };
 const out = {
   date: C.date,
   lead: 5, // minuter före sittningen
   lunch: C.schedule.filter((e) => e.type === "lunch").map((e) => ({
-    key: e.teams.map(([t]) => t).join(","), ids: e.teams.map(([t]) => t), start: e.start, teams: e.teams.map(([t]) => teamName(t)),
+    key: e.teams.map(([t]) => t).join(","), ids: e.teams.map(([t]) => t), start: e.start,
+    icons: Object.fromEntries(e.teams.map(([t]) => [t, `assets/notify/${slug(C.teams[t].club)}.png`])), teams: e.teams.map(([t]) => teamName(t)),
   })),
 };
 fs.writeFileSync(new URL("notify.json", root), JSON.stringify(out, null, 2) + "\n");

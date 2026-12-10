@@ -43,6 +43,7 @@
     const f = getFavs();
     setFavs(f.includes(id) ? f.filter((x) => x !== id) : f.concat(id));
     pushSync();
+    renderMsgbar();
   }
 
   // "Now" can be overridden for testing: ?now=2027-01-09T10:05
@@ -791,12 +792,28 @@
   const clock = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }); };
   const hiddenMsgs = () => { try { return JSON.parse(localStorage.getItem(MSG_HIDDEN)) || []; } catch (e) { return []; } };
   const msgLabel = (m) => (m.level === "viktigt" ? "Viktigt" : "Meddelande");
+  // Lunchruta i appen: från 5 min före till 20 min in i sittningen, för lagen man följer
+  // (eller för alla i sittningen om man inte följer något lag). Följer tidsjusteringen.
+  function lunchBanner() {
+    const st = dayStatus();
+    if (st.phase !== "live" && st.phase !== "morning") return "";
+    const favs = getFavs();
+    return C.schedule.filter((e) => e.type === "lunch").map((e) => {
+      const start = toMin(e.start); if (st.min < start - 5 || st.min >= start + 20) return "";
+      const ids = e.teams.map(([t]) => t), mine = ids.filter((id) => favs.includes(id));
+      if (favs.length && !mine.length) return "";
+      const show = mine.length ? mine : ids, names = show.map(teamName);
+      const list = names.length > 1 ? names.slice(0, -1).join(", ") + " och " + names[names.length - 1] : names[0];
+      return `<a class="msg lunch" href="#schema" role="status"><span class="lunch-logos" aria-hidden="true">${show.map(avatar).join("")}</span>
+        <div class="msg-body"><b>🍽️ Lunch kl ${e.start}${st.min < start ? ` · om ${start - st.min} min` : " · nu"}</b><div><strong>${esc(list)}</strong> – i föreningslokalen (samma lokal som ledargenomgången). Kort om tid, ca 25 min – kom i tid!</div></div></a>`;
+    }).join("");
+  }
   function renderMsgbar() {
     const el = document.getElementById("msgbar");
     if (!el) return;
     const hidden = hiddenMsgs();
     const list = messages.filter((m) => !hidden.includes(m.id)).slice(0, 3);
-    el.innerHTML = (delay.min ? `<a class="msg delay" href="#schema" role="status"><span class="msg-ico" aria-hidden="true">⏱</span>
+    el.innerHTML = lunchBanner() + (delay.min ? `<a class="msg delay" href="#schema" role="status"><span class="msg-ico" aria-hidden="true">⏱</span>
       <div class="msg-body"><b>Tidsjustering</b><div>Schemat ligger ${delayText(delay.min)}. Alla tider i appen är uppdaterade – kolla din nästa match.</div></div></a>` : "") + list.map((m) => `<div class="msg${m.level === "viktigt" ? " urgent" : ""}" role="status">
       <span class="msg-ico" aria-hidden="true">${m.level === "viktigt" ? "⚠️" : "📣"}</span>
       <div class="msg-body"><b>${msgLabel(m)}${clock(m.time) ? ` · kl ${clock(m.time)}` : ""}</b><div>${esc(m.text)}</div></div>
@@ -949,7 +966,8 @@
       if (!confirm(`Skicka lunchnotisen nu – till dem som följer lagen och dem som inte följer något lag?\n\n🍽️ Lunch kl ${l.start}\n${text}\n\n(Den automatiska notisen för sittningen skickas då inte.)`)) return;
       funk.busy = true; funk.lunchStatus = null; render();
       try {
-        const n = await funkNotify(`🍽️ Lunch kl ${l.start}`, text, "./#schema", { tag: "lunch-" + lunchKey(l), renotify: true, mark: lunchKey(l), teams: l.teams.map(([t]) => t) });
+        const n = await funkNotify(`🍽️ Lunch kl ${l.start}`, text, "./#schema", { tag: "lunch-" + lunchKey(l), renotify: true, mark: lunchKey(l), teams: l.teams.map(([t]) => t),
+          lunch: { start: l.start, list: l.teams.map(([t]) => ({ id: t, name: teamName(t), icon: `assets/notify/${clubSlug(team(t).club)}.png` })) } });
         funk.lunchStatus = { key: lunchKey(l), text: sentText(n).trim() };
       } catch (e) { funk.lunchStatus = { key: lunchKey(l), err: true, text: "Notisen kunde inte skickas – försök igen." }; }
       funk.busy = false; funk.lunchPlan = undefined; render();
@@ -1462,6 +1480,7 @@
   let lastMin = -1;
   setInterval(() => {
     const st = dayStatus();
+    renderMsgbar();
     if (document.getElementById("timeline")) { applyLive(); return; }
     if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && location.hash !== "#funk") { lastMin = st.min; render(); }
   }, 15000);
