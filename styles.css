@@ -673,6 +673,4 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .push-card .btn { margin-top: 2px; }
 .msg-edit { background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; font: inherit; }
 .msg-edit:hover small, .msg-edit:focus-visible small { color: var(--ink, inherit); text-decoration: underline; }
-.msg-pen { font-size: 12px; opacity: .7; }
-.msg-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.msg-editing { background: #fff6d6; border: 1px solid #f0d77a; border-radius: 10px; padding: 8px 10px; font-size: 13.5px; }
+.msg-pen { font-size: 12px; font-weight: 600; color: var(--red, #c8102e); margin-left: 4px; white-space: nowrap; }

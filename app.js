@@ -939,21 +939,17 @@
         <li>Skapa nyckeln, kopiera den och klistra in nedan.</li></ol></details>
       <form id="token-form" class="funk-form"><input class="select" type="password" name="token" placeholder="github_pat_…" autocomplete="off" required>
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Kontrollerar…" : "Koppla"}</button></form>${status}</section>`;
-    const dr = funk.draft && messages.find((x) => x.id === funk.draft.id) ? funk.draft : null;
-    const lvl = dr ? dr.level : "info";
     return `<section class="card info-card funk-msg"><h3>📣 Meddelanden till alla i appen</h3>
       <form id="msg-form" class="funk-form col">
-        ${dr ? `<div class="msg-editing">✏️ Ändrar meddelandet från kl ${clock(messages.find((x) => x.id === dr.id).time)} – det gamla ersätts när du publicerar. <button type="button" class="linkbtn" id="msg-cancel">Avbryt</button></div>` : ""}
-        <textarea class="select" name="text" rows="3" maxlength="240" placeholder="T.ex. Puckkastningen börjar kl 14:57 – glöm inte att köpa puckar! 🏒" required>${dr ? esc(dr.text) : ""}</textarea>
-        <div class="funk-level"><label><input type="radio" name="level" value="info"${lvl !== "viktigt" ? " checked" : ""}> 📣 Information</label><label><input type="radio" name="level" value="viktigt"${lvl === "viktigt" ? " checked" : ""}> ⚠️ Viktigt</label></div>
+        <textarea class="select" name="text" rows="3" maxlength="240" placeholder="T.ex. Puckkastningen börjar kl 14:57 – glöm inte att köpa puckar! 🏒" required></textarea>
+        <div class="funk-level"><label><input type="radio" name="level" value="info" checked> 📣 Information</label><label><input type="radio" name="level" value="viktigt"> ⚠️ Viktigt</label></div>
         ${notifyBox()}
-        <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Publicerar…" : dr ? "Publicera ändringen" : "Publicera"}</button>
+        <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Publicerar…" : "Publicera"}</button>
       </form>${status}
       <div class="funk-list" style="margin-top:12px">${messages.length ? messages.map((m) => `<div class="funk-row msg-row${m.level === "viktigt" ? " urgent" : ""}">
-        <button type="button" class="funk-team msg-edit" data-edit="${esc(m.id)}" title="Tryck för att ändra" ${funk.busy ? "disabled" : ""}><span><b>${msgLabel(m)} · kl ${clock(m.time)} <span class="msg-pen" aria-hidden="true">✏️</span></b><small>${esc(m.text)}</small></span></button>
-        <span class="msg-actions"><button class="btn ghost" data-again="${esc(m.id)}" ${funk.busy ? "disabled" : ""}>Skicka igen</button>
-        <button class="btn ghost" data-del="${esc(m.id)}" ${funk.busy ? "disabled" : ""}>Ta bort</button></span></div>`).join("") : `<p class="muted" style="margin:0">Inga meddelanden publicerade just nu.</p>`}</div>
-      ${messages.length ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Tryck på ett meddelande för att ändra det. <b>Skicka igen</b> lägger det överst med ny tid${PUSH && pushKey() ? " och skickar en ny notis (om rutan för notis är ibockad)" : ""}.</p>` : ""}
+        <button type="button" class="funk-team msg-edit" data-edit="${esc(m.id)}" title="Tryck för att använda texten igen" ${funk.busy ? "disabled" : ""}><span><b>${msgLabel(m)} · kl ${clock(m.time)} <span class="msg-pen">↻ Använd igen</span></b><small>${esc(m.text)}</small></span></button>
+        <button class="btn ghost" data-del="${esc(m.id)}" ${funk.busy ? "disabled" : ""}>Ta bort</button></div>`).join("") : `<p class="muted" style="margin:0">Inga meddelanden publicerade just nu.</p>`}</div>
+      ${messages.length ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Tryck på ett meddelande för att använda texten igen – den hamnar i rutan ovan där du kan ändra den innan du publicerar den som ett nytt meddelande.</p>` : ""}
       <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter. Ligger schemat före eller efter? Använd <b>Tidsjustering av schemat</b> ovan – då flyttas tiderna i appen automatiskt.</p></section>`;
   }
   function bindFunkMessages() {
@@ -989,29 +985,18 @@
       const fd = new FormData(mf), text = String(fd.get("text")).trim(), level = fd.get("level") === "viktigt" ? "viktigt" : "info";
       if (!text) return;
       const notify = !!fd.get("notify");
-      const replaceId = funk.draft && funk.draft.id;
       const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, level, time: new Date().toISOString() };
-      funk.draft = null;
-      run(async () => { await funkChangeMessages((list) => [m].concat(list.filter((x) => x.id !== replaceId)), `Meddelande: ${text.slice(0, 60)}`);
+      run(async () => { await funkChangeMessages((list) => [m].concat(list), `Meddelande: ${text.slice(0, 60)}`);
           if (notify) return notifyOrWarn(() => funkNotify(level === "viktigt" ? "⚠️ Viktigt – THH Cup" : "📣 THH Cup", text, "./#hem")); },
         (n) => `Publicerat! Syns för alla inom ca 1–2 minuter.${sentText(n)}`);
     });
     app.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => {
-      const m = messages.find((x) => x.id === b.dataset.edit); if (!m) return;
-      funk.draft = { id: m.id, text: m.text, level: m.level }; funk.msgStatus = ""; render();
-      const ta = document.querySelector("#msg-form textarea");
-      if (ta) { ta.scrollIntoView({ behavior: "smooth", block: "center" }); ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
-    }));
-    const mc = document.getElementById("msg-cancel");
-    if (mc) mc.addEventListener("click", () => { funk.draft = null; render(); });
-    app.querySelectorAll("[data-again]").forEach((b) => b.addEventListener("click", () => {
-      const old = messages.find((x) => x.id === b.dataset.again); if (!old) return;
-      const cb = mf && mf.querySelector("[name=notify]"), notify = !!(cb && cb.checked);
-      if (!confirm(`Skicka meddelandet igen?\n\n"${old.text}"\n\nDet läggs överst med ny tid${notify ? " och en ny notis skickas till alla som har notiser på" : ""}.`)) return;
-      const m = { ...old, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), time: new Date().toISOString() };
-      run(async () => { await funkChangeMessages((list) => [m].concat(list.filter((x) => x.id !== old.id)), `Meddelande igen: ${old.text.slice(0, 60)}`);
-          if (notify) return notifyOrWarn(() => funkNotify(old.level === "viktigt" ? "⚠️ Viktigt – THH Cup" : "📣 THH Cup", old.text, "./#hem")); },
-        (n) => `Skickat igen! Syns överst för alla inom ca 1–2 minuter.${sentText(n)}`);
+      const m = messages.find((x) => x.id === b.dataset.edit), ta = mf && mf.querySelector("textarea");
+      if (!m || !ta) return;
+      ta.value = m.text;
+      const r = mf.querySelector(`[name=level][value="${m.level === "viktigt" ? "viktigt" : "info"}"]`); if (r) r.checked = true;
+      ta.scrollIntoView({ behavior: "smooth", block: "center" });
+      ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     }));
     app.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
       if (!confirm("Ta bort meddelandet för alla?")) return;
