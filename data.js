@@ -70,15 +70,16 @@ window.CUP = {
     "Järna SK": 22,
     "THH": 20,
   },
+  // Omklädningsrum efter storlek: 10 & 9 störst, sedan 7 & 8, 4 & 5, minst 3 & 6. Största klubbarna i största rummen.
   lockerRooms: {
     "THH": "10",
-    "Djurgårdens IF": null,
-    "FOC Farsta": null,
-    "Haninge Anchors": null,
-    "Järna SK": null,
-    "Vallentuna Hockey": null,
-    "Viggbyholm": null,
-    "Väsby Hockey": null,
+    "Djurgårdens IF": "6",
+    "FOC Farsta": "3",
+    "Haninge Anchors": "5",
+    "Järna SK": "9",
+    "Vallentuna Hockey": "7",
+    "Viggbyholm": "4",
+    "Väsby Hockey": "8",
   },
 
   // Matchtröjor per klubb: [primär, sekundär]. Källa: klubbarnas registrerade färger hos Svenska Ishockeyförbundet
