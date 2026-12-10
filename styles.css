@@ -659,3 +659,9 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
   .door:last-child { break-after: auto; }
   .door, .door * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+.door-side { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2cqw; }
+.door-qrbox { width: 19cqw; background: #fff; border-radius: 2cqw; padding: 1.4cqw 1.4cqw 1cqw; border: .45cqw solid var(--c1); text-align: center; }
+.door-qrbox span { display: block; margin-top: .6cqw; font-size: 1.35cqw; font-weight: 800; color: #17181c; line-height: 1.2; }
+.door-qr { position: relative; width: 100%; aspect-ratio: 1; }
+.door-qr svg { width: 100%; height: 100%; display: block; }
+.door-qr svg, .door-qr svg * { stroke: none; }

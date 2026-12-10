@@ -1100,7 +1100,10 @@
           <div class="door-teams">${ids.map((id) => `<span class="door-team">${ids.length > 1 ? esc(team(id).team) : "Lag"} · ${esc(C.groups[team(id).group].short)}</span>`).join("")}</div>
           <p class="door-welcome">Välkomna till Fontanahallen – lycka till idag! 🏒</p>
         </div>
-        <div class="door-room"><span>Rum</span><b>${esc(room || "–")}</b></div>
+        <div class="door-side">
+          <div class="door-room"><span>Rum</span><b>${esc(room || "–")}</b></div>
+          <div class="door-qrbox"><div class="door-qr" data-qr="${esc(appUrl())}"></div><span>Cupens app – schema &amp; info</span></div>
+        </div>
       </div>
       <div class="door-stripes"></div>
     </div>`;
@@ -1114,6 +1117,7 @@
         `<a class="chip" href="#skylt-rum${k ? "/" + k : ""}" aria-pressed="${(arg || "") === k}">${esc(l)}</a>`).join("")}</div>
       <p class="no-print muted" style="text-align:center;font-size:13.5px;margin:0 0 14px">A4 liggande – en sida per klubb.</p>
       <div class="doors">${list.map(doorSign).join("")}</div></div>`;
+    fillQR();
   }
 
   // Skylt vid trappan upp till hyllan (A4 liggande)
