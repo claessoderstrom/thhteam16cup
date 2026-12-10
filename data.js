@@ -125,6 +125,10 @@ window.CUP = {
     "FOC Farsta": ["#0d2844", "#c8202f"],
     "Järna SK": ["#9b1111", "#17181c"],
   },
+  // Större logga där det finns plats (dörrskyltar)
+  clubLogosLarge: {
+    "FOC Farsta": "assets/clubs/foc-full.png",
+  },
   clubLogos: {
     "THH": "assets/logo.png",
     "Väsby Hockey": "assets/clubs/vasby.svg",

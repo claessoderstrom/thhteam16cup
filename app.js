@@ -1079,7 +1079,8 @@
   function doorSign({ club, ids }) {
     const [c1, c2] = (C.clubColors || {})[club] || ["#c8102e", "#17181c"];
     const room = lockerFor(club);
-    const logo = (C.clubLogos || {})[club];
+    const logo = (C.clubLogosLarge || {})[club] || (C.clubLogos || {})[club];
+    const wide = !!(C.clubLogosLarge || {})[club];
     const name = club === "THH" ? "Tyresö Hanviken Hockey" : club;
     const rink = `<svg class="door-ice" viewBox="0 0 297 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <rect width="297" height="210" fill="#f3f7fb"/>
@@ -1093,7 +1094,7 @@
       <div class="door-top"><img src="assets/logo.png" alt=""><span><b>THH Team 16 Cup</b> · Lördag 9 januari 2027 · ${esc(C.venue.name)}</span></div>
       <div class="door-stripes"></div>
       <div class="door-body">
-        <div class="door-logo">${logo ? `<img src="${esc(logo)}" alt="${esc(name)}">` : `<b>${esc(initials(club))}</b>`}</div>
+        <div class="door-logo${wide ? " wide" : ""}">${logo ? `<img src="${esc(logo)}" alt="${esc(name)}">` : `<b>${esc(initials(club))}</b>`}</div>
         <div class="door-text">
           <p class="door-kicker">Omklädningsrum</p>
           <h1>${esc(name)}</h1>
