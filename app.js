@@ -42,6 +42,7 @@
   function toggleFav(id) {
     const f = getFavs();
     setFavs(f.includes(id) ? f.filter((x) => x !== id) : f.concat(id));
+    pushSync();
   }
 
   // "Now" can be overridden for testing: ?now=2027-01-09T10:05
@@ -326,7 +327,7 @@
       const reg = await swReady();
       pushState.sub = await reg.pushManager.getSubscription();
       // Håll prenumerationen färsk hos tjänsten (den sparas i 120 dagar).
-      if (pushState.sub && Notification.permission === "granted") pushPost("/subscribe", { subscription: pushState.sub.toJSON() }).catch(() => {});
+      if (pushState.sub && Notification.permission === "granted") pushSync();
     } catch (e) {}
     pushState.checked = true;
   }
@@ -336,14 +337,22 @@
     const reg = await swReady();
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(PUSH.vapid) });
-    await pushPost("/subscribe", { subscription: sub.toJSON() });
+    await pushPost("/subscribe", { subscription: sub.toJSON(), teams: getFavs() });
     pushState.sub = sub;
+  }
+  // Talar om för notistjänsten vilka lag telefonen följer (lunchnotiser går bara för de lagen).
+  function pushSync() {
+    if (PUSH && pushState.sub && window.Notification && Notification.permission === "granted")
+      pushPost("/subscribe", { subscription: pushState.sub.toJSON(), teams: getFavs() }).catch(() => {});
   }
   async function pushOff() {
     const sub = pushState.sub;
     if (sub) { await pushPost("/unsubscribe", { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
     pushState.sub = null;
   }
+  const lunchScope = () => { const f = getFavs();
+    return f.length ? `🍽️ Lunchnotis får du för ${f.length > 1 ? "lagen" : "laget"} du följer: ${f.map((id) => esc(teamName(id))).join(", ")}.`
+      : "🍽️ Lunchnotis får du för alla lag – följ ditt lag med ★ så får du bara den som gäller er."; };
   function pushCard() {
     const env = pushEnv();
     if (!PUSH) return "";
@@ -356,12 +365,12 @@
     } else if (!pushState.checked) {
       inner = `<p class="muted" style="margin:0">Kontrollerar…</p>`;
     } else if (pushState.sub && Notification.permission === "granted") {
-      inner = `<p style="margin:0 0 10px"><b>Notiser är på.</b> Du får en notis när schemat justeras och vid viktiga meddelanden under cupdagen.</p>
+      inner = `<p style="margin:0 0 10px"><b>Notiser är på.</b> Du får en notis när schemat justeras och vid viktiga meddelanden under cupdagen. ${lunchScope()}</p>
         <button class="btn ghost" id="push-off" ${pushState.busy ? "disabled" : ""}>Stäng av notiser</button>`;
     } else if (Notification.permission === "denied") {
       inner = `<p style="margin:0">Notiser är blockerade för appen. Tillåt dem i telefonens eller webbläsarens inställningar och ladda om sidan.</p>`;
     } else {
-      inner = `<p style="margin:0 0 10px">Få en notis direkt i telefonen när schemat justeras, inför puckkastningen och vid viktiga meddelanden under cupdagen.</p>
+      inner = `<p style="margin:0 0 10px">Få en notis direkt i telefonen när schemat justeras, när det är dags för lunch och vid viktiga meddelanden under cupdagen. ${lunchScope()}</p>
         <button class="btn" id="push-on" ${pushState.busy ? "disabled" : ""}>${pushState.busy ? "Slår på…" : "🔔 Få notiser"}</button>`;
     }
     return `<section class="card info-card push-card" id="push-card"><h3>🔔 Notiser</h3>${inner}${pushState.error ? `<p class="funk-status err">${esc(pushState.error)}</p>` : ""}</section>`;
@@ -928,7 +937,7 @@
     const it = funk.lunchPlan && funk.lunchPlan.items && funk.lunchPlan.items.find((x) => x.key === lunchKey(l));
     const sent = it && it.sent;
     const at = fmtMin(toMin(l.start) - 5);
-    return `<div class="lunch-notify">${sent ? `<span class="ok">✓ Lunchnotis skickad kl ${esc(sent)}</span>` : `<span>⏰ 🍽️ Notis skickas automatiskt kl <b>${at}</b></span>`}
+    return `<div class="lunch-notify">${sent ? `<span class="ok">✓ Lunchnotis skickad kl ${esc(sent)}</span>` : `<span>⏰ 🍽️ Notis skickas automatiskt kl <b>${at}</b><small class="muted" style="display:block">till dem som följer lagen och dem som inte följer något lag</small></span>`}
       <button class="btn ghost" data-lunch="${esc(lunchKey(l))}" ${funk.busy ? "disabled" : ""}>${sent ? "Skicka igen" : "Skicka nu"}</button></div>
       ${funk.lunchStatus && funk.lunchStatus.key === lunchKey(l) ? `<p class="funk-status${funk.lunchStatus.err ? " err" : ""}">${esc(funk.lunchStatus.text)}</p>` : ""}`;
   }
@@ -937,10 +946,10 @@
     app.querySelectorAll("[data-lunch]").forEach((b) => b.addEventListener("click", async () => {
       const l = C.schedule.find((e) => e.type === "lunch" && lunchKey(e) === b.dataset.lunch); if (!l) return;
       const text = lunchText(l);
-      if (!confirm(`Skicka lunchnotisen nu, till alla som har notiser på?\n\n🍽️ Lunch kl ${l.start}\n${text}\n\n(Den automatiska notisen för sittningen skickas då inte.)`)) return;
+      if (!confirm(`Skicka lunchnotisen nu – till dem som följer lagen och dem som inte följer något lag?\n\n🍽️ Lunch kl ${l.start}\n${text}\n\n(Den automatiska notisen för sittningen skickas då inte.)`)) return;
       funk.busy = true; funk.lunchStatus = null; render();
       try {
-        const n = await funkNotify(`🍽️ Lunch kl ${l.start}`, text, "./#schema", { tag: "lunch-" + lunchKey(l), renotify: true, mark: lunchKey(l) });
+        const n = await funkNotify(`🍽️ Lunch kl ${l.start}`, text, "./#schema", { tag: "lunch-" + lunchKey(l), renotify: true, mark: lunchKey(l), teams: l.teams.map(([t]) => t) });
         funk.lunchStatus = { key: lunchKey(l), text: sentText(n).trim() };
       } catch (e) { funk.lunchStatus = { key: lunchKey(l), err: true, text: "Notisen kunde inte skickas – försök igen." }; }
       funk.busy = false; funk.lunchPlan = undefined; render();

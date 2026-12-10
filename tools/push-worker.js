@@ -88,7 +88,7 @@ const listText = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " och " + a[
 export const lunchMessage = (it) => ({
   title: `🍽️ Lunch kl ${it.start}`,
   body: `Snart lunch för ${listText(it.teams)} i föreningslokalen (samma lokal som ledargenomgången). Det är lite kort om tid – kom i tid så hinner alla äta!`,
-  url: "./#schema", tag: "lunch-" + it.key,
+  url: "./#schema", tag: "lunch-" + it.key, teams: it.ids,
 });
 // Räknar ut varje sittnings tid med tidsjusteringen (samma regel som appen: allt som startar efter
 // tidpunkten då justeringen publicerades flyttas) och om det är dags att skicka.
@@ -100,13 +100,13 @@ export function lunchPlan(cfg, msgs, sent, now) {
   return { date: t.date, now: hm(t.min), cupDay, delay: min, items: cfg.lunch.map((l) => {
     const start = toMin(l.start) + (min && toMin(l.start) > s0 ? min : 0), at = start - lead;
     // Skickas från 5 min före och fram till 10 min efter start (om en minut skulle missas).
-    return { key: l.key, teams: l.teams, start: hm(start), at: hm(at), sent: sent[l.key] || null,
+    return { key: l.key, ids: l.ids || l.key.split(","), teams: l.teams, start: hm(start), at: hm(at), sent: sent[l.key] || null,
       due: cupDay && !sent[l.key] && t.min >= at && t.min < start + 10 };
   }) };
 }
 async function createMsg(env, m) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  await env.SUBS.put("msg:" + id, JSON.stringify({ title: String(m.title).slice(0, 80), body: String(m.body).slice(0, 300), url: m.url || "./", tag: m.tag || id, renotify: !!m.renotify, time: new Date().toISOString() }), { expirationTtl: 3600 });
+  await env.SUBS.put("msg:" + id, JSON.stringify({ title: String(m.title).slice(0, 80), body: String(m.body).slice(0, 300), url: m.url || "./", tag: m.tag || id, renotify: !!m.renotify, teams: Array.isArray(m.teams) ? m.teams.slice(0, 16).map(String) : [], time: new Date().toISOString() }), { expirationTtl: 3600 });
   return id;
 }
 const getSent = async (env) => (await env.SUBS.get("lunchsent", "json")) || {};
@@ -145,9 +145,12 @@ export default {
     try {
       if (path === "/" || path === "/vapid") return json(req, { ok: true, vapid: env.VAPID_PUBLIC });
       if (req.method === "POST" && path === "/subscribe") {
-        const { subscription: s } = await req.json();
+        const { subscription: s, teams } = await req.json();
+        // Lagen som telefonen följer (★ i appen). Lunchnotiser går bara till dem som följer något av lagen
+        // i sittningen – eller till alla som inte följer något lag.
+        const tl = Array.isArray(teams) ? teams.filter((t) => typeof t === "string" && /^[a-z0-9]{1,20}$/.test(t)).slice(0, 16) : [];
         if (!s || typeof s.endpoint !== "string" || !/^https:\/\//.test(s.endpoint) || !s.keys || !s.keys.p256dh || !s.keys.auth || s.endpoint.length > 1000) return json(req, { error: "bad subscription" }, 400);
-        await env.SUBS.put(await subKey(s.endpoint), JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }), { expirationTtl: 60 * 60 * 24 * 120 });
+        await env.SUBS.put(await subKey(s.endpoint), JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, teams: tl }), { expirationTtl: 60 * 60 * 24 * 120 });
         return json(req, { ok: true });
       }
       if (req.method === "POST" && path === "/unsubscribe") {
@@ -161,26 +164,28 @@ export default {
         return json(req, { subscribers: n });
       }
       if (req.method === "POST" && path === "/send") {
-        const { title, body, url, tag, renotify, mark } = await req.json();
+        const { title, body, url, tag, renotify, mark, teams } = await req.json();
         if (!title || !body) return json(req, { error: "title and body required" }, 400);
         // mark = lunchsittningens nyckel: skickad för hand, så den automatiska hoppar över den.
         if (typeof mark === "string" && mark) await markSent(env, mark.slice(0, 200), `${hm(sthlm(new Date()).min)} (för hand)`);
-        return json(req, { id: await createMsg(env, { title, body, url, tag, renotify }) });
+        return json(req, { id: await createMsg(env, { title, body, url, tag, renotify, teams }) });
       }
       if (req.method === "POST" && path === "/push") {
         const { id, cursor } = await req.json();
         const msg = await env.SUBS.get("msg:" + id);
         if (!msg) return json(req, { error: "unknown id" }, 404);
         const l = await env.SUBS.list({ prefix: "sub:", cursor: cursor || undefined, limit: BATCH });
-        const jwt = {}; let sent = 0, gone = 0, failed = 0;
+        const only = JSON.parse(msg).teams || [];
+        const jwt = {}; let sent = 0, gone = 0, failed = 0, skipped = 0;
         await Promise.all(l.keys.map(async (k) => {
           const s = await env.SUBS.get(k.name, "json"); if (!s) return;
+          if (only.length && s.teams && s.teams.length && !s.teams.some((t) => only.includes(t))) { skipped++; return; }
           try {
             const st = await sendOne(s, msg, env, jwt);
             if (st === 404 || st === 410) { gone++; await env.SUBS.delete(k.name); } else if (st >= 200 && st < 300) sent++; else failed++;
           } catch (e) { failed++; }
         }));
-        return json(req, { sent, gone, failed, next: l.list_complete ? null : l.cursor });
+        return json(req, { sent, gone, failed, skipped, next: l.list_complete ? null : l.cursor });
       }
       if (req.method === "GET" && path === "/lunch") {
         const at = new URL(req.url).searchParams.get("at"), now = at ? new Date(at) : new Date();

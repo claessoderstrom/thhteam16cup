@@ -13,7 +13,7 @@ const out = {
   date: C.date,
   lead: 5, // minuter före sittningen
   lunch: C.schedule.filter((e) => e.type === "lunch").map((e) => ({
-    key: e.teams.map(([t]) => t).join(","), start: e.start, teams: e.teams.map(([t]) => teamName(t)),
+    key: e.teams.map(([t]) => t).join(","), ids: e.teams.map(([t]) => t), start: e.start, teams: e.teams.map(([t]) => teamName(t)),
   })),
 };
 fs.writeFileSync(new URL("notify.json", root), JSON.stringify(out, null, 2) + "\n");
