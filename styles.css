@@ -639,7 +639,8 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .door-band .b2 { position: absolute; inset: 0; background: var(--c2); clip-path: polygon(100% 0, 104% 0, 82% 100%, 78% 100%); }
 .door-body { flex: 1; display: flex; align-items: center; gap: 4cqw; padding: 0 4cqw 0 4.5cqw; }
 .door-logo { flex: none; width: 27cqw; height: 27cqw; background: #fff; border-radius: 50%; display: grid; place-items: center; border: 1.1cqw solid var(--c2); }
-.door-logo img { width: 74%; height: 74%; object-fit: contain; }
+.door-logo { overflow: hidden; }
+.door-logo img { width: 70%; height: 70%; object-fit: contain; }
 .door-logo b { font-size: 8cqw; font-weight: 900; color: var(--c1); }
 .door-text { flex: 1; min-width: 0; padding-left: 7cqw; }
 .door-kicker { margin: 0 0 .8cqw; font-size: 2.3cqw; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--c1); }
