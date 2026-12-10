@@ -303,6 +303,83 @@
     </figure>`;
   }
 
+  // ---------- pushnotiser ----------
+  // Prenumerationen skickas till cupens notistjänst (Cloudflare Worker). På iPhone krävs att appen
+  // är tillagd på hemskärmen (iOS 16.4+); på Android och dator fungerar det direkt i webbläsaren.
+  const PUSH = C.push || null;
+  const pushEnv = () => {
+    const ua = navigator.userAgent;
+    const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const supported = !!(PUSH && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && location.protocol === "https:");
+    return { ios, standalone, supported };
+  };
+  const pushState = { sub: null, checked: false, busy: false, error: "" };
+  const urlB64 = (s) => { const b = atob((s + "===".slice((s.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+  const pushPost = (path, body) => fetch(PUSH.url + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then((r) => { if (!r.ok) throw new Error("Notistjänsten svarade " + r.status); return r.json(); });
+  // navigator.serviceWorker.ready väntar för evigt om service workern inte går att registrera.
+  const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("Appen är inte färdigladdad – ladda om sidan och försök igen.")), 8000))]);
+  async function pushCheck() {
+    if (!pushEnv().supported) { pushState.checked = true; return; }
+    try {
+      const reg = await swReady();
+      pushState.sub = await reg.pushManager.getSubscription();
+      // Håll prenumerationen färsk hos tjänsten (den sparas i 120 dagar).
+      if (pushState.sub && Notification.permission === "granted") pushPost("/subscribe", { subscription: pushState.sub.toJSON() }).catch(() => {});
+    } catch (e) {}
+    pushState.checked = true;
+  }
+  async function pushOn() {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw new Error(perm === "denied" ? "Notiser är blockerade. Tillåt dem i telefonens inställningar för appen." : "Du behöver trycka Tillåt för att få notiser.");
+    const reg = await swReady();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(PUSH.vapid) });
+    await pushPost("/subscribe", { subscription: sub.toJSON() });
+    pushState.sub = sub;
+  }
+  async function pushOff() {
+    const sub = pushState.sub;
+    if (sub) { await pushPost("/unsubscribe", { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+    pushState.sub = null;
+  }
+  function pushCard() {
+    const env = pushEnv();
+    if (!PUSH) return "";
+    let inner;
+    if (env.ios && !env.standalone) {
+      inner = `<p style="margin:0">Vill du få en notis när schemat justeras eller när det händer något under dagen? På iPhone lägger du först till appen på hemskärmen: tryck på <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>. Öppna sedan appen därifrån och slå på notiser här.</p>`;
+    } else if (!env.supported) {
+      if (env.ios) inner = `<p style="margin:0">Notiser kräver iOS 16.4 eller senare. Uppdatera telefonen för att kunna slå på dem.</p>`;
+      else return "";
+    } else if (!pushState.checked) {
+      inner = `<p class="muted" style="margin:0">Kontrollerar…</p>`;
+    } else if (pushState.sub && Notification.permission === "granted") {
+      inner = `<p style="margin:0 0 10px"><b>Notiser är på.</b> Du får en notis när schemat justeras och vid viktiga meddelanden under cupdagen.</p>
+        <button class="btn ghost" id="push-off" ${pushState.busy ? "disabled" : ""}>Stäng av notiser</button>`;
+    } else if (Notification.permission === "denied") {
+      inner = `<p style="margin:0">Notiser är blockerade för appen. Tillåt dem i telefonens eller webbläsarens inställningar och ladda om sidan.</p>`;
+    } else {
+      inner = `<p style="margin:0 0 10px">Få en notis direkt i telefonen när schemat justeras, inför puckkastningen och vid viktiga meddelanden under cupdagen.</p>
+        <button class="btn" id="push-on" ${pushState.busy ? "disabled" : ""}>${pushState.busy ? "Slår på…" : "🔔 Få notiser"}</button>`;
+    }
+    return `<section class="card info-card push-card" id="push-card"><h3>🔔 Notiser</h3>${inner}${pushState.error ? `<p class="funk-status err">${esc(pushState.error)}</p>` : ""}</section>`;
+  }
+  function bindPush() {
+    const el = document.getElementById("push-card");
+    if (!el) return;
+    const redraw = () => { const cur = document.getElementById("push-card"); if (cur) { cur.outerHTML = pushCard(); bindPush(); } };
+    if (!pushState.checked && pushEnv().supported) { pushCheck().then(redraw); return; }
+    const act = (fn) => async () => {
+      pushState.busy = true; pushState.error = ""; redraw();
+      try { await fn(); } catch (e) { pushState.error = e.message || "Det gick inte att slå på notiser."; }
+      pushState.busy = false; redraw();
+    };
+    const on = document.getElementById("push-on"); if (on) on.addEventListener("click", act(pushOn));
+    const off = document.getElementById("push-off"); if (off) off.addEventListener("click", act(pushOff));
+  }
+
   // ---------- views ----------
   function viewHome() {
     const st = dayStatus();
@@ -396,6 +473,7 @@
           <div class="btn-row">${mapButtons(C.venue)}</div></div>
       </section>
       <a class="card cta" href="#info" style="text-decoration:none"><div><h3>Bra att veta</h3><p class="muted" style="margin:4px 0 0">Samling 08:00, ledargenomgång 08:15, omklädningsrum, mat &amp; kontakt</p></div><span class="btn ghost">Info →</span></a>
+      ${pushCard()}
     </div>`;
 
     const pick = document.getElementById("pick");
@@ -406,6 +484,7 @@
     if (done) done.addEventListener("click", () => { state.editFavs = false; render(); });
     bindStars();
     tickCountdown();
+    bindPush();
   }
 
   function tickCountdown() {
@@ -812,6 +891,24 @@
     }, min ? `Tidsjustering: ${min > 0 ? "+" : ""}${min} min` : "Tidsjustering: tillbaka enligt schema");
   }
 
+  // Pushnotis till alla som slagit på notiser. Admin-nyckeln ligger i den krypterade funktionärsfilen.
+  const pushKey = () => (funk.data && funk.data.push && funk.data.push.key) || "";
+  async function funkPushApi(path, body) {
+    const r = await fetch(PUSH.url + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + pushKey(), ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    if (!r.ok) throw new Error("Notistjänsten svarade " + r.status);
+    return r.json();
+  }
+  async function funkNotify(title, body, url) {
+    const { id } = await funkPushApi("/send", { title, body, url: url || "./" });
+    let cursor = null, sent = 0, guard = 0;
+    do { const r = await funkPushApi("/push", { id, cursor }); sent += r.sent; cursor = r.next; } while (cursor && ++guard < 200);
+    funk.subscribers = undefined;
+    return sent;
+  }
+  const notifyBox = () => (PUSH && pushKey() ? `<label class="fl-check push-check"><input type="checkbox" name="notify" checked> 🔔 Skicka även som notis till telefonerna${typeof funk.subscribers === "number" ? ` (${funk.subscribers} st har notiser på)` : ""}</label>` : "");
+  const sentText = (n) => (n == null ? "" : n ? ` Notis skickad till ${n} ${n === 1 ? "telefon" : "telefoner"}.` : " Ingen har slagit på notiser ännu.");
+  const notifyOrWarn = (fn) => fn().catch(() => { throw new Error("Publicerat i appen, men notisen kunde inte skickas."); });
+
   function funkDelaySection() {
     if (!funk.token) return "";
     const m = delay.min;
@@ -822,6 +919,7 @@
         <select class="select" name="dir"><option value="1"${m >= 0 ? " selected" : ""}>Efter schemat</option><option value="-1"${m < 0 ? " selected" : ""}>Före schemat</option></select>
         <input class="select" type="number" name="min" min="1" max="120" step="1" inputmode="numeric" value="${m ? Math.abs(m) : ""}" placeholder="min" required style="max-width:90px">
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>Publicera</button>
+        ${notifyBox()}
       </form>
       ${m ? `<button class="btn ghost" id="delay-reset" style="margin-top:10px" ${funk.busy ? "disabled" : ""}>Tillbaka enligt schema</button>` : ""}
     </section>`;
@@ -845,6 +943,7 @@
       <form id="msg-form" class="funk-form col">
         <textarea class="select" name="text" rows="3" maxlength="240" placeholder="T.ex. Puckkastningen börjar kl 14:57 – glöm inte att köpa puckar! 🏒" required></textarea>
         <div class="funk-level"><label><input type="radio" name="level" value="info" checked> 📣 Information</label><label><input type="radio" name="level" value="viktigt"> ⚠️ Viktigt</label></div>
+        ${notifyBox()}
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Publicerar…" : "Publicera"}</button>
       </form>${status}
       <div class="funk-list" style="margin-top:12px">${messages.length ? messages.map((m) => `<div class="funk-row msg-row${m.level === "viktigt" ? " urgent" : ""}">
@@ -855,7 +954,7 @@
   function bindFunkMessages() {
     const run = async (fn, okText) => {
       funk.busy = true; funk.msgStatus = ""; funk.msgError = false; render();
-      try { await fn(); funk.msgStatus = okText; }
+      try { const res = await fn(); funk.msgStatus = typeof okText === "function" ? okText(res) : okText; }
       catch (e) { funk.msgStatus = e.message || "Något gick fel."; funk.msgError = true; }
       funk.busy = false; render();
     };
@@ -867,21 +966,28 @@
       ev.preventDefault();
       const fd = new FormData(df), v = Math.round(Math.abs(+fd.get("min"))) * (+fd.get("dir") < 0 ? -1 : 1);
       if (!v) return;
-      if (!confirm(`Publicera att schemat ligger ${delayText(v)}?\n\nAlla kommande tider i appen flyttas ${Math.abs(v)} min för alla besökare.`)) return;
-      run(() => funkSetDelay(v), `Publicerat: schemat ligger ${delayText(v)}. Syns för alla inom ca 1–2 minuter.`);
+      const notify = !!fd.get("notify");
+      if (!confirm(`Publicera att schemat ligger ${delayText(v)}?\n\nAlla kommande tider i appen flyttas ${Math.abs(v)} min för alla besökare.${notify ? "\nEn notis skickas till alla som har notiser på." : ""}`)) return;
+      run(async () => { await funkSetDelay(v); if (notify) return notifyOrWarn(() => funkNotify("⏱ Tidsjustering", `Schemat ligger ${delayText(v)}. Kolla din nästa match i appen.`, "./#schema")); },
+        (n) => `Publicerat: schemat ligger ${delayText(v)}. Syns för alla inom ca 1–2 minuter.${sentText(n)}`);
     });
     const dr = document.getElementById("delay-reset");
     if (dr) dr.addEventListener("click", () => {
-      if (!confirm("Återställ alla tider till ursprungligt schema?")) return;
-      run(() => funkSetDelay(0), "Tiderna är tillbaka enligt ursprungligt schema.");
+      const cb = df && df.querySelector("[name=notify]"), notify = !!(cb && cb.checked);
+      if (!confirm(`Återställ alla tider till ursprungligt schema?${notify ? "\nEn notis skickas till alla som har notiser på." : ""}`)) return;
+      run(async () => { await funkSetDelay(0); if (notify) return notifyOrWarn(() => funkNotify("⏱ Tillbaka enligt schema", "Matcherna går enligt ursprungliga tider igen. Kolla din nästa match i appen.", "./#schema")); },
+        (n) => `Tiderna är tillbaka enligt ursprungligt schema.${sentText(n)}`);
     });
     const mf = document.getElementById("msg-form");
     if (mf) mf.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const fd = new FormData(mf), text = String(fd.get("text")).trim(), level = fd.get("level") === "viktigt" ? "viktigt" : "info";
       if (!text) return;
+      const notify = !!fd.get("notify");
       const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, level, time: new Date().toISOString() };
-      run(() => funkChangeMessages((list) => [m].concat(list), `Meddelande: ${text.slice(0, 60)}`), "Publicerat! Syns för alla inom ca 1–2 minuter.");
+      run(async () => { await funkChangeMessages((list) => [m].concat(list), `Meddelande: ${text.slice(0, 60)}`);
+          if (notify) return notifyOrWarn(() => funkNotify(level === "viktigt" ? "⚠️ Viktigt – THH Cup" : "📣 THH Cup", text, "./#hem")); },
+        (n) => `Publicerat! Syns för alla inom ca 1–2 minuter.${sentText(n)}`);
     });
     app.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
       if (!confirm("Ta bort meddelandet för alla?")) return;
@@ -893,6 +999,10 @@
       funk.token = null; funk.msgStatus = ""; render();
       window.scrollTo(0, 0);
     });
+    if (PUSH && pushKey() && funk.subscribers === undefined) {
+      funk.subscribers = null;
+      funkPushApi("/stats").then((r) => { funk.subscribers = r.subscribers; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus")) render(); }).catch(() => {});
+    }
     if (funk.token === undefined && !funk.tokenLoading) {
       funk.tokenLoading = true;
       funkLoadToken().then(() => { funk.tokenLoading = false; loadMessages().then(render); });
@@ -1164,6 +1274,7 @@
         </div>
         <p class="note">${ICON.car}<span><b>Parkering:</b> ${esc(v.parking)}</span></p>
       </section>
+      ${pushCard()}
       ${(C.morning || []).length ? `<section class="card info-card morning"><h3>${ICON.cal} Samling på morgonen</h3>
         <div class="morning-list">${C.morning.map((m) => `<div class="morning-item"><span class="mtime">${esc(m.time)}</span><div><b>${esc(m.title)}</b><div>${esc(m.text)}</div>${m.where ? `<p class="note">${ICON.pin}<span>${esc(m.where)}</span></p>` : ""}</div></div>`).join("")}</div>
       </section>` : ""}
@@ -1208,6 +1319,7 @@
       <p style="text-align:center;margin:4px 0 0">Vi ser fram emot en rolig och fartfylld hockeydag tillsammans! 🏒</p>
     </div>`;
     fillQR();
+    bindPush();
     const sh = document.getElementById("share-app");
     if (sh) sh.addEventListener("click", () => navigator.share({ title: C.name, text: "Spelschema och info för THH Team 16 Cup", url: appUrl() }).catch(() => {}));
     const cp = document.getElementById("copy-app");
@@ -1379,6 +1491,10 @@
     // Ny version publicerad: ladda om sidan en gång automatiskt så att man inte fastnar på en gammal version.
     const hadController = !!navigator.serviceWorker.controller;
     let reloaded = false;
+    // Notis mottagen medan appen är öppen: hämta meddelanden nu och igen när GitHub Pages hunnit publicera.
+    navigator.serviceWorker.addEventListener("message", (ev) => {
+      if (ev.data && ev.data.type === "refresh") [0, 45000, 100000].forEach((t) => setTimeout(loadMessages, t));
+    });
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (hadController && !reloaded) { reloaded = true; location.reload(); }
     });

@@ -7,6 +7,8 @@ window.CUP = {
   // På GitHub Pages räknas det ut automatiskt från adressen; detta är reserv.
   repo: "claessoderstrom/thhteam16cup",
   appUrl: "https://claessoderstrom.github.io/thhteam16cup/",
+  // Pushnotiser (Cloudflare Worker, se tools/push-worker.js). Den publika nyckeln är inte hemlig.
+  push: { url: "https://thh-cup-push.thhcup.workers.dev", vapid: "BJ9-UBA98CyLXGHExDr0-Xh3_YWXu9so_COzEXxj3YEYORu7xdfty32BxyR6Ml1lPwT713SIV1pDpenV17tXczI" },
   date: "2027-01-09", // lördag 9 januari 2027
   venue: {
     name: "Fontanahallen",

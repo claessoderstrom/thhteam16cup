@@ -1,5 +1,5 @@
 // Offline support: network first, fall back to cache (bra när täckningen i ishallen är dålig).
-const CACHE = "thhcup-v65";
+const CACHE = "thhcup-v66";
 const FILES = ["./", "index.html", "styles.css", "data.js", "app.js", "manifest.webmanifest", "funk.enc.json",
   "assets/logo.png", "assets/apple-maps.png", "assets/google-maps.png", "assets/vendor/qrcode.js", "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png",
   "assets/clubs/vasby.svg", "assets/clubs/dif.svg", "assets/clubs/haninge.svg", "assets/clubs/vallentuna.svg",
@@ -21,4 +21,28 @@ self.addEventListener("fetch", (e) => {
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
+});
+
+// Pushnotiser från cupens notistjänst (tools/push-worker.js)
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  const title = d.title || "THH Team 16 Cup";
+  e.waitUntil(Promise.all([
+    self.registration.showNotification(title, {
+      body: d.body || "", icon: "assets/icon-192.png", tag: d.tag || undefined, renotify: !!d.tag,
+      data: { url: d.url || "./" }, lang: "sv",
+    }),
+    // Öppna fönster: hämta nya meddelanden/tider direkt (och igen lite senare när sidan hunnit publiceras).
+    self.clients.matchAll({ type: "window" }).then((cs) => cs.forEach((c) => c.postMessage({ type: "refresh" }))),
+  ]));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "./", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => {
+    const c = cs.find((x) => x.url.startsWith(self.registration.scope));
+    if (c) return c.focus().then((w) => (w && "navigate" in w ? w.navigate(url) : w));
+    return self.clients.openWindow(url);
+  }));
 });

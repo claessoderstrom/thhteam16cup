@@ -667,3 +667,7 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .door-qr svg { width: 100%; height: 100%; display: block; }
 .door-qr svg, .door-qr svg * { stroke: none; }
 .door-logo.wide img { width: 84%; height: 60%; }
+
+/* Notiser */
+.funk-form .push-check { flex-basis: 100%; font-size: 13.5px; }
+.push-card .btn { margin-top: 2px; }
