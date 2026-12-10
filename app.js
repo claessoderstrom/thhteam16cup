@@ -1022,7 +1022,7 @@
 
       ${(D.notes || []).length ? `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
       <section class="card info-card"><h3>${ICON.print} Skyltar att skriva ut</h3>
-        <div class="btn-row"><a class="btn ghost" href="#skylt-hyllan">${ICON.print} Hyllan – endast ledare</a><a class="btn ghost" href="#affisch">${ICON.print} Affisch med QR-kod</a></div></section>
+        <div class="btn-row"><a class="btn ghost" href="#skylt-rum">${ICON.print} Omklädningsrum – dörrskyltar</a><a class="btn ghost" href="#skylt-hyllan">${ICON.print} Hyllan – endast ledare</a><a class="btn ghost" href="#affisch">${ICON.print} Affisch med QR-kod</a></div></section>
       ${funk.token ? `<details class="funk-admin"><summary>Administratör</summary>
         <p>Byt GitHub-nyckeln bara om den har gått ut eller om repot har flyttats. Meddelanden kan inte publiceras förrän en ny nyckel är inlagd.</p>
         <button class="btn ghost" id="token-reset">Byt GitHub-nyckel</button></details>` : ""}
@@ -1072,6 +1072,48 @@
         </div>
       </div></div>`;
     fillQR();
+  }
+
+  // Dörrskyltar till omklädningsrummen (A4 liggande), en per klubb. #skylt-rum = alla, #skylt-rum/<nr> = en klubb.
+  const clubSlug = (club) => club.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  function doorSign({ club, ids }) {
+    const [c1, c2] = (C.clubColors || {})[club] || ["#c8102e", "#17181c"];
+    const room = lockerFor(club);
+    const logo = (C.clubLogos || {})[club];
+    const name = club === "THH" ? "Tyresö Hanviken Hockey" : club;
+    const rink = `<svg class="door-ice" viewBox="0 0 297 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="297" height="210" fill="#f3f7fb"/>
+      <rect x="-20" y="22" width="337" height="210" rx="60" fill="none" stroke="#dbe5ef" stroke-width="2"/>
+      <circle cx="232" cy="116" r="44" fill="none" stroke="#e3d3d8" stroke-width="1.6"/><circle cx="232" cy="116" r="2.2" fill="#e3d3d8"/>
+      <rect x="196" y="22" width="2.2" height="190" fill="#dbe5f3"/><rect x="58" y="22" width="2.2" height="190" fill="#f1dde1"/>
+    </svg>`;
+    return `<div class="door" style="--c1:${c1};--c2:${c2}">
+      ${rink}
+      <div class="door-band"><div class="b1"></div><div class="b2"></div></div>
+      <div class="door-top"><img src="assets/logo.png" alt=""><span><b>THH Team 16 Cup</b> · Lördag 9 januari 2027 · ${esc(C.venue.name)}</span></div>
+      <div class="door-stripes"></div>
+      <div class="door-body">
+        <div class="door-logo">${logo ? `<img src="${esc(logo)}" alt="${esc(name)}">` : `<b>${esc(initials(club))}</b>`}</div>
+        <div class="door-text">
+          <p class="door-kicker">Omklädningsrum</p>
+          <h1>${esc(name)}</h1>
+          <div class="door-teams">${ids.map((id) => `<span class="door-team">${ids.length > 1 ? esc(team(id).team) : "Lag"} · ${esc(C.groups[team(id).group].short)}</span>`).join("")}</div>
+          <p class="door-welcome">Välkomna till Fontanahallen – lycka till idag! 🏒</p>
+        </div>
+        <div class="door-room"><span>Rum</span><b>${esc(room || "–")}</b></div>
+      </div>
+      <div class="door-stripes"></div>
+    </div>`;
+  }
+  function viewDoorSigns(arg) {
+    const all = clubList();
+    const list = arg ? all.filter((c) => clubSlug(c.club) === arg) : all;
+    app.innerHTML = `<div class="poster-wrap">
+      <p class="no-print poster-tools"><a class="btn ghost" href="#funk">${ICON.back} Tillbaka</a><button class="btn" onclick="window.print()">${ICON.print} Skriv ut ${list.length > 1 ? `alla ${list.length} skyltar` : "skylten"}</button></p>
+      <div class="chips no-print" style="justify-content:center">${[["", "Alla"]].concat(all.map((c) => [clubSlug(c.club), c.club])).map(([k, l]) =>
+        `<a class="chip" href="#skylt-rum${k ? "/" + k : ""}" aria-pressed="${(arg || "") === k}">${esc(l)}</a>`).join("")}</div>
+      <p class="no-print muted" style="text-align:center;font-size:13.5px;margin:0 0 14px">A4 liggande – en sida per klubb.</p>
+      <div class="doors">${list.map(doorSign).join("")}</div></div>`;
   }
 
   // Skylt vid trappan upp till hyllan (A4 liggande)
@@ -1225,6 +1267,7 @@
     else if (view === "funk") viewFunk();
     else if (view === "affisch") viewPoster();
     else if (view === "skylt-hyllan") viewSignShelf();
+    else if (view === "skylt-rum") viewDoorSigns(arg);
     else viewHome();
   }
 

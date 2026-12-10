@@ -624,3 +624,38 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .rink-map .shelf text.sm { font-size: 46px; letter-spacing: 4px; fill: #f6dfb8; }
 .rink-map .shelf .ico { stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .shelf-chip { background: #8a5a2b; color: #fff; font-weight: 800; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+
+/* Dörrskyltar till omklädningsrummen (A4 liggande) */
+.doors { display: grid; gap: 18px; }
+.door { position: relative; max-width: 900px; width: 100%; margin: 0 auto; aspect-ratio: 297 / 210; container-type: inline-size; overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: #f3f7fb; color: #17181c; display: flex; flex-direction: column; }
+.door-ice { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; }
+.door > *:not(.door-ice):not(.door-band) { position: relative; }
+.door-top { flex: none; display: flex; align-items: center; gap: 1.6cqw; background: #c8102e; color: #fff; padding: 1.3cqw 3cqw; font-size: 1.9cqw; }
+.door-top img { width: 4.6cqw; height: 4.6cqw; object-fit: contain; background: #fff; border-radius: 50%; }
+.door-top b { font-weight: 900; letter-spacing: .02em; }
+.door-stripes { flex: none; height: 1.6cqw; background: linear-gradient(#c8102e 0 35%, #fff 35% 50%, #17181c 50% 65%, #fff 65% 75%, #c8102e 75%); }
+.door-band { position: absolute; left: 0; top: 0; bottom: 0; width: 41cqw; pointer-events: none; }
+.door-band .b1 { position: absolute; inset: 0; background: var(--c1); clip-path: polygon(0 0, 100% 0, 78% 100%, 0 100%); }
+.door-band .b2 { position: absolute; inset: 0; background: var(--c2); clip-path: polygon(100% 0, 104% 0, 82% 100%, 78% 100%); }
+.door-body { flex: 1; display: flex; align-items: center; gap: 4cqw; padding: 0 4cqw 0 4.5cqw; }
+.door-logo { flex: none; width: 27cqw; height: 27cqw; background: #fff; border-radius: 50%; display: grid; place-items: center; border: 1.1cqw solid var(--c2); }
+.door-logo img { width: 74%; height: 74%; object-fit: contain; }
+.door-logo b { font-size: 8cqw; font-weight: 900; color: var(--c1); }
+.door-text { flex: 1; min-width: 0; padding-left: 7cqw; }
+.door-kicker { margin: 0 0 .8cqw; font-size: 2.3cqw; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--c1); }
+.door h1 { margin: 0; font-size: 5.2cqw; line-height: 1.02; font-weight: 900; letter-spacing: -.01em; color: #17181c; }
+.door-teams { display: flex; flex-wrap: wrap; gap: 1cqw; margin: 2.4cqw 0 2.2cqw; }
+.door-team { white-space: nowrap; background: var(--c1); color: #fff; font-weight: 800; font-size: 2.1cqw; padding: .7cqw 1.8cqw; border-radius: 99cqw; border: .35cqw solid var(--c2); }
+.door-welcome { margin: 0; font-size: 2.3cqw; color: #3a3b42; }
+.door-room { flex: none; width: 19cqw; height: 19cqw; border-radius: 3cqw; background: #17181c; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; border: .9cqw solid var(--c1); }
+.door-room span { font-size: 2.4cqw; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #d6d8de; }
+.door-room b { font-size: 11cqw; line-height: 1; font-weight: 900; }
+@page door { size: A4 landscape; margin: 0; }
+@media print {
+  main:has(.doors) { padding: 0 !important; margin: 0 !important; max-width: none; }
+  html:has(.doors), body:has(.doors) { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .doors { display: block; }
+  .door { page: door; width: 297mm; height: 209.5mm; max-width: none; aspect-ratio: auto; border: 0; border-radius: 0; break-after: page; }
+  .door:last-child { break-after: auto; }
+  .door, .door * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

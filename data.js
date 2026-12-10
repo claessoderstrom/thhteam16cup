@@ -114,6 +114,17 @@ window.CUP = {
 
   // Klubbmärken. Lägg en bildfil i assets/clubs/ och lägg till klubben här.
   // Klubbar utan märke visar en förkortning i klubbfärg.
+  // Klubbarnas färger från loggorna: [huvudfärg, accentfärg] – används på dörrskyltarna
+  clubColors: {
+    "THH": ["#c8102e", "#b08d57"],
+    "Väsby Hockey": ["#c61d23", "#009650"],
+    "Djurgårdens IF": ["#0568af", "#ffd200"],
+    "Haninge Anchors": ["#005191", "#870337"],
+    "Vallentuna Hockey": ["#e92900", "#17181c"],
+    "Viggbyholm": ["#101d82", "#d50524"],
+    "FOC Farsta": ["#0d2844", "#c8202f"],
+    "Järna SK": ["#9b1111", "#17181c"],
+  },
   clubLogos: {
     "THH": "assets/logo.png",
     "Väsby Hockey": "assets/clubs/vasby.svg",
