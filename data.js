@@ -170,6 +170,7 @@ window.CUP = {
   // type "round": games = [[plan, group, home, away], ...]
   // type "resurface": spolning
   // type "lunch": teams = [[teamId, nästa match], ...]
+  // Ändras omgångar eller luncher: kör "node tools/build-notify.mjs" (match- och lunchnotiserna läser notify.json).
   schedule: [
     { type: "round", no: 1, start: "09:00", end: "09:25", games: [
       [1, "C", "haninge2", "jarna1"],

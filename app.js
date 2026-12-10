@@ -352,8 +352,8 @@
     pushState.sub = null;
   }
   const lunchScope = () => { const f = getFavs();
-    return f.length ? `🍽️ Lunchnotis får du för ${f.length > 1 ? "lagen" : "laget"} du följer: ${f.map((id) => esc(teamName(id))).join(", ")}.`
-      : "🍽️ Lunchnotis får du för alla lag – följ ditt lag med ★ så får du bara den som gäller er."; };
+    return f.length ? `<br>🏒 Matchnotis 10 min före varje match och 🍽️ lunchnotis för ${f.length > 1 ? "lagen" : "laget"} du följer: <b>${f.map((id) => esc(teamName(id))).join(", ")}</b>.`
+      : "<br>🏒 Följ ditt lag med ★ för att få en notis 10 min före lagets matcher. Utan valt lag får du inga matchnotiser, och lunchnotiser för alla lag."; };
   function pushCard() {
     const env = pushEnv();
     if (!PUSH) return "";
@@ -371,7 +371,7 @@
     } else if (Notification.permission === "denied") {
       inner = `<p style="margin:0">Notiser är blockerade för appen. Tillåt dem i telefonens eller webbläsarens inställningar och ladda om sidan.</p>`;
     } else {
-      inner = `<p style="margin:0 0 10px">Få en notis direkt i telefonen när schemat justeras, när det är dags för lunch och vid viktiga meddelanden under cupdagen. ${lunchScope()}</p>
+      inner = `<p style="margin:0 0 10px">Få en notis direkt i telefonen inför ditt lags matcher, när det är dags för lunch, när schemat justeras och vid viktiga meddelanden under cupdagen. ${lunchScope()}</p>
         <button class="btn" id="push-on" ${pushState.busy ? "disabled" : ""}>${pushState.busy ? "Slår på…" : "🔔 Få notiser"}</button>`;
     }
     return `<section class="card info-card push-card" id="push-card"><h3>🔔 Notiser</h3>${inner}${pushState.error ? `<p class="funk-status err">${esc(pushState.error)}</p>` : ""}</section>`;

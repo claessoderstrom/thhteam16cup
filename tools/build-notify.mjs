@@ -17,6 +17,13 @@ const out = {
     key: e.teams.map(([t]) => t).join(","), ids: e.teams.map(([t]) => t), start: e.start,
     icons: Object.fromEntries(e.teams.map(([t]) => [t, `assets/notify/${slug(C.teams[t].club)}.png`])), teams: e.teams.map(([t]) => teamName(t)),
   })),
+  // Matchnotiser: 10 min före varje omgång, bara till dem som följer något av lagen.
+  matchLead: 10,
+  names: Object.fromEntries(Object.keys(C.teams).map((t) => [t, teamName(t)])),
+  icons: Object.fromEntries(Object.keys(C.teams).map((t) => [t, `assets/notify/${slug(C.teams[t].club)}.png`])),
+  rounds: C.schedule.filter((e) => e.type === "round").map((e) => ({
+    key: "round-" + e.no, no: e.no, start: e.start, end: e.end, games: e.games.map(([plan, , home, away]) => ({ plan, home, away })),
+  })),
 };
 fs.writeFileSync(new URL("notify.json", root), JSON.stringify(out, null, 2) + "\n");
-console.log(`notify.json: ${out.lunch.length} lunchsittningar (${out.lunch.map((l) => l.start).join(", ")})`);
+console.log(`notify.json: ${out.lunch.length} lunchsittningar (${out.lunch.map((l) => l.start).join(", ")}), ${out.rounds.length} omgångar`);

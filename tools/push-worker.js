@@ -10,7 +10,8 @@
 //   GET  /lunch?at=ISO-tid                         – (admin) lunchnotisernas läge (provkörning, skickar inget)
 // Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
 // data.js med tools/build-notify.mjs) och messages.json (tidsjusteringen) från appens adress och skickar
-// "🍽️ Lunch" ca 5 min före varje sittning, en gång per sittning. Gör bara något på cupdagen (CUP_DATE).
+// "🍽️ Lunch" ca 5 min före varje sittning, en gång per sittning. Matchnotiser ("🏒 THH 1 spelar kl 10:18")
+// går 10 min före varje omgång, bara till telefoner som följer något av lagen. Gör bara något på cupdagen (CUP_DATE).
 
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -102,10 +103,13 @@ export function personalize(msg, sub) {
 }
 // Räknar ut varje sittnings tid med tidsjusteringen (samma regel som appen: allt som startar efter
 // tidpunkten då justeringen publicerades flyttas) och om det är dags att skicka.
-export function lunchPlan(cfg, msgs, sent, now) {
-  const t = sthlm(now), d = (msgs && msgs.delay) || {};
+function delayOf(msgs) {
+  const d = (msgs && msgs.delay) || {};
   const min = Number.isFinite(+d.min) ? Math.max(-120, Math.min(240, Math.round(+d.min))) : 0;
-  const s0 = min && /^\d\d:\d\d$/.test(d.since || "") ? toMin(d.since) : 0;
+  return { min, s0: min && /^\d\d:\d\d$/.test(d.since || "") ? toMin(d.since) : 0 };
+}
+export function lunchPlan(cfg, msgs, sent, now) {
+  const t = sthlm(now), { min, s0 } = delayOf(msgs);
   const cupDay = t.date === cfg.date, lead = cfg.lead || 5;
   return { date: t.date, now: hm(t.min), cupDay, delay: min, items: cfg.lunch.map((l) => {
     const start = toMin(l.start) + (min && toMin(l.start) > s0 ? min : 0), at = start - lead;
@@ -114,10 +118,39 @@ export function lunchPlan(cfg, msgs, sent, now) {
       due: cupDay && !sent[l.key] && t.min >= at && t.min < start + 10 };
   }) };
 }
-async function createMsg(env, m) {
+// Omgångarna: samma regel som appen (en omgång flyttas om den slutar efter tidpunkten för justeringen).
+export function matchPlan(cfg, msgs, sent, now) {
+  const t = sthlm(now), { min, s0 } = delayOf(msgs), cupDay = t.date === cfg.date, lead = cfg.matchLead || 10;
+  return (cfg.rounds || []).map((r) => {
+    const start = toMin(r.start) + (min && toMin(r.end || r.start) > s0 ? min : 0), at = start - lead;
+    return { key: r.key, no: r.no, start: hm(start), at: hm(at), games: r.games, sent: sent[r.key] || null,
+      due: cupDay && !sent[r.key] && t.min >= at && t.min < start };
+  });
+}
+export function matchMessage(cfg, it) {
+  const team = (id) => ({ id, name: (cfg.names || {})[id] || id, icon: (cfg.icons || {})[id] });
+  return { title: `🏒 Match kl ${it.start}`, body: "Snart match!", url: "./#schema", tag: it.key, requireTeams: true,
+    teams: it.games.flatMap((g) => [g.home, g.away]),
+    match: { start: it.start, lead: cfg.matchLead || 10, games: it.games.map((g) => ({ plan: g.plan, home: team(g.home), away: team(g.away) })) } };
+}
+// Personlig matchnotis för lagen telefonen följer (null = telefonen följer inget av lagen).
+export function personalizeMatch(msg, sub) {
+  const f = (sub.teams || []), M = msg.match, mine = [], parts = [];
+  for (const g of M.games) {
+    const h = f.includes(g.home.id), a = f.includes(g.away.id);
+    if (h && a) { mine.push(g.home, g.away); parts.push(`${g.home.name} och ${g.away.name} möts på plan ${g.plan}`); }
+    else if (h || a) { const me = h ? g.home : g.away, opp = h ? g.away : g.home; mine.push(me); parts.push(`${me.name} på plan ${g.plan} mot ${opp.name}`); }
+  }
+  if (!mine.length) return null;
+  const names = listText(mine.map((x) => x.name));
+  return { ...msg, title: `🏒 ${names} spelar kl ${M.start}`, icon: mine[0].icon,
+    body: `Nu är det bara ${M.lead} min kvar tills ${names} ska spela${parts.length === 1 && mine.length === 1 ? ` – plan ${parts[0].split(" på plan ")[1]}.` : ` (${parts.join(", ")}).`} Se till att du har handlat kaffe eller annat du är sugen på som du kan avnjuta under matchen ☕` };
+}
+async function createMsg(env, m, trusted) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   await env.SUBS.put("msg:" + id, JSON.stringify({ title: String(m.title).slice(0, 80), body: String(m.body).slice(0, 300), url: m.url || "./", tag: m.tag || id, renotify: !!m.renotify, teams: Array.isArray(m.teams) ? m.teams.slice(0, 16).map(String) : [],
-    ...(m.lunch && Array.isArray(m.lunch.list) ? { lunch: { start: String(m.lunch.start).slice(0, 5), list: m.lunch.list.slice(0, 8).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 40), icon: /^assets\/notify\/[a-z0-9-]+\.png$/.test(x.icon) ? x.icon : undefined })) } } : {}), time: new Date().toISOString() }), { expirationTtl: 3600 });
+    ...(m.lunch && Array.isArray(m.lunch.list) ? { lunch: { start: String(m.lunch.start).slice(0, 5), list: m.lunch.list.slice(0, 8).map((x) => ({ id: String(x.id), name: String(x.name).slice(0, 40), icon: /^assets\/notify\/[a-z0-9-]+\.png$/.test(x.icon) ? x.icon : undefined })) } } : {}),
+    ...(trusted || {}), time: new Date().toISOString() }), { expirationTtl: 3600 });
   return id;
 }
 const getSent = async (env) => (await env.SUBS.get("lunchsent", "json")) || {};
@@ -140,7 +173,12 @@ export async function runLunch(env, now) {
   const plan = lunchPlan(cfg, msgs, sent, now), done = [];
   for (const it of plan.items.filter((x) => x.due)) {
     await markSent(env, it.key, `${plan.now} (automatiskt)`); // först – så att den aldrig skickas två gånger
-    done.push({ start: it.start, sent: await pushAll(env, await createMsg(env, lunchMessage(it))) });
+    done.push({ lunch: it.start, sent: await pushAll(env, await createMsg(env, lunchMessage(it))) });
+  }
+  for (const it of matchPlan(cfg, msgs, sent, now).filter((x) => x.due)) {
+    await markSent(env, it.key, `${plan.now} (automatiskt)`);
+    const m = matchMessage(cfg, it);
+    done.push({ round: it.no, sent: await pushAll(env, await createMsg(env, m, { requireTeams: true, match: m.match })) });
   }
   return { now: plan.now, done };
 }
@@ -190,9 +228,12 @@ export default {
         const jwt = {}; let sent = 0, gone = 0, failed = 0, skipped = 0;
         await Promise.all(l.keys.map(async (k) => {
           const s = await env.SUBS.get(k.name, "json"); if (!s) return;
-          if (only.length && s.teams && s.teams.length && !s.teams.some((t) => only.includes(t))) { skipped++; return; }
+          const st0 = s.teams || [];
+          if ((m.requireTeams && !st0.length) || (only.length && st0.length && !st0.some((t) => only.includes(t)))) { skipped++; return; }
+          const out = m.match ? personalizeMatch(m, s) : m.lunch ? personalize(m, s) : null;
+          if (m.match && !out) { skipped++; return; }
           try {
-            const st = await sendOne(s, m.lunch ? JSON.stringify(personalize(m, s)) : msg, env, jwt);
+            const st = await sendOne(s, out ? JSON.stringify(out) : msg, env, jwt);
             if (st === 404 || st === 410) { gone++; await env.SUBS.delete(k.name); } else if (st >= 200 && st < 300) sent++; else failed++;
           } catch (e) { failed++; }
         }));
@@ -201,7 +242,8 @@ export default {
       if (req.method === "GET" && path === "/lunch") {
         const at = new URL(req.url).searchParams.get("at"), now = at ? new Date(at) : new Date();
         const [cfg, msgs, sent] = await Promise.all([getJson(env, "notify.json"), getJson(env, "messages.json").catch(() => ({})), getSent(env)]);
-        return json(req, lunchPlan(cfg, msgs, sent, isNaN(now) ? new Date() : now));
+        const when = isNaN(now) ? new Date() : now;
+        return json(req, { ...lunchPlan(cfg, msgs, sent, when), rounds: matchPlan(cfg, msgs, sent, when).map(({ games, ...r }) => r) });
       }
       if (req.method === "POST" && path === "/selftest") {
         // Kontroll att tjänsten når sig själv (krävs för att skicka i omgångar från cron).
