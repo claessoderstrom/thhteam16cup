@@ -539,7 +539,7 @@
         return `<div class="card club-card">
           <div class="club-head">${avatar(ids[0]).replace('class="av', 'class="av big')}
             <div><h3>${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</h3>
-            <div class="club-count"><b>${n}</b> lag · ${games} matcher</div></div></div>
+            <div class="club-count"><b>${n}</b> lag${(C.clubPlayers || {})[club] ? ` · <b>${C.clubPlayers[club]}</b> spelare` : ""} · ${games} matcher</div></div></div>
           ${lockerBadge(club, true)}
           <div class="team-list">${ids.map((id) => `<div class="team-item">
             <a class="name" href="#lag/${id}" style="text-decoration:none">${esc(team(id).team)}<small>${gamesFor(id).length} matcher</small></a>

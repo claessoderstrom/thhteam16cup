@@ -59,6 +59,17 @@ window.CUP = {
   },
 
   // Omklädningsrum per klubb. null = inte bestämt än (visas som "Meddelas senare").
+  // Antal spelare per klubb – visas på sidan Klubbar (håll i synk med funktionärsdatan)
+  clubPlayers: {
+    "Väsby Hockey": 15,
+    "Vallentuna Hockey": 16,
+    "FOC Farsta": 9,
+    "Djurgårdens IF": 9,
+    "Haninge Anchors": 14,
+    "Viggbyholm": 14,
+    "Järna SK": 22,
+    "THH": 20,
+  },
   lockerRooms: {
     "THH": "10",
     "Djurgårdens IF": null,
