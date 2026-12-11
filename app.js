@@ -472,7 +472,7 @@
         ${favBlock}
       </section>
       <section class="stats">
-        <div class="card stat"><b>16</b><span>lag</span></div>
+        <div class="card stat"><b>${Object.keys(C.teams).length}</b><span>lag</span></div>
         <div class="card stat"><b>${allGames.length}</b><span>matcher</span></div>
         <div class="card stat"><b>${rounds.length}</b><span>omgångar</span></div>
         <div class="card stat"><b>2</b><span>planer</span></div>
@@ -640,13 +640,26 @@
     bindStars();
   }
 
+  // "Alla möter alla" stämmer inte för en grupp med fler lag än det finns matcher till (t.ex. 7 lag, max 5 matcher).
+  function groupFormat() {
+    const parts = Object.keys(C.groups).map((g) => {
+      const ids = Object.keys(C.teams).filter((id) => team(id).group === g), n = allGames.filter((x) => x.group === g).length;
+      if (n === ids.length * (ids.length - 1) / 2) return null;
+      const per = ids.map((id) => gamesFor(id).length), max = Math.max(...per), most = per.filter((x) => x !== max).length ? Math.min(...per) : max;
+      const extra = ids.filter((id) => gamesFor(id).length !== most);
+      return `${C.groups[g].short} (${ids.length} lag): ${most} matcher per lag${extra.length ? ` (${extra.map((id) => `${esc(teamName(id))} spelar ${gamesFor(id).length}`).join(", ")})` : ""}`;
+    }).filter(Boolean);
+    return parts.length ? `Alla möter alla i sin grupp, utom ${parts.join("; ")}` : "Alla möter alla i sin grupp";
+  }
   function viewGroups() {
     app.innerHTML = `<h2 class="section-title">Gruppindelning</h2>
       <div class="grid grid-3">${Object.keys(C.groups).map((g) => {
         const ids = Object.keys(C.teams).filter((id) => team(id).group === g);
         const n = allGames.filter((x) => x.group === g).length;
+        const per = ids.map((id) => gamesFor(id).length), lo = Math.min(...per), hi = Math.max(...per);
+        const fmt = n === ids.length * (ids.length - 1) / 2 ? "alla möter alla" : `${lo === hi ? lo : `${lo}–${hi}`} matcher per lag`;
         return `<div class="card group-card"><h3>${esc(C.groups[g].name)} <span class="tag ${g}">${g}</span></h3>
-          <p class="muted" style="margin:-4px 0 12px;font-size:13.5px">${ids.length} lag · ${n} matcher · ${g === "C" ? "2 × 12 min" : "2 × 8 min"} · alla möter alla</p>
+          <p class="muted" style="margin:-4px 0 12px;font-size:13.5px">${ids.length} lag · ${n} matcher · ${g === "C" ? "2 × 12 min" : "2 × 8 min"} · ${fmt}</p>
           <div class="team-list">${ids.map((id) => `<div class="team-item">${teamRow(id)}</div>`).join("")}</div></div>`;
       }).join("")}</div>`;
   }
@@ -1280,6 +1293,8 @@
     const logo = (C.clubLogosLarge || {})[club] || (C.clubLogos || {})[club];
     const wide = !!(C.clubLogosLarge || {})[club];
     const name = club === "THH" ? "Tyresö Hanviken Hockey" : club;
+    const mates = room ? Object.keys(C.lockerRooms || {}).filter((c) => c !== club && C.lockerRooms[c] === room) : [];
+    const listNames = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " och " + a[a.length - 1] : a[0]);
     const rink = `<svg class="door-ice" viewBox="0 0 297 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <rect width="297" height="210" fill="#f3f7fb"/>
       <rect x="-20" y="22" width="337" height="210" rx="60" fill="none" stroke="#dbe5ef" stroke-width="2"/>
@@ -1297,7 +1312,7 @@
           <p class="door-kicker">Omklädningsrum</p>
           <h1>${esc(name)}</h1>
           <div class="door-teams">${ids.map((id) => `<span class="door-team">${ids.length > 1 ? esc(team(id).team) : "Lag"} · ${esc(C.groups[team(id).group].short)}</span>`).join("")}</div>
-          <p class="door-welcome">Välkomna till Fontanahallen – lycka till idag! 🏒</p>
+          <p class="door-welcome">${mates.length ? `Ni delar rummet med ${esc(listNames(mates))} – välkomna till Fontanahallen och lycka till idag! 🏒` : "Välkomna till Fontanahallen – lycka till idag! 🏒"}</p>
         </div>
         <div class="door-side">
           <div class="door-room"><span>Rum</span><b>${esc(room || "–")}</b></div>
@@ -1381,7 +1396,7 @@
         <div class="card info-card"><h3>${ICON.shirt} Matchinfo</h3><ul>${li(C.matchInfo)}</ul></div>
         <div class="card info-card"><h3>${ICON.ice} Speltider</h3><ul>${li(C.rules)}
           <li>Två matcher spelas samtidigt – Plan 1 och Plan 2</li>
-          <li>Alla möter alla i sin grupp</li></ul></div>
+          <li>${groupFormat()}</li></ul></div>
         <div class="card info-card"><h3>${ICON.food} Mat & dryck</h3><ul>${li(C.food)}
           <li>Lunchtider per lag finns i schemat och på lagens sidor</li></ul></div>
         <div class="card info-card"><h3>${ICON.phone} Kontakt</h3>

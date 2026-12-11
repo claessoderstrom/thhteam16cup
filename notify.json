@@ -22,22 +22,25 @@
       ]
     },
     {
-      "key": "jarna3,vallentuna2,thh2",
+      "key": "jarna3,vallentuna2,thh2,knivsta1",
       "ids": [
         "jarna3",
         "vallentuna2",
-        "thh2"
+        "thh2",
+        "knivsta1"
       ],
       "start": "12:00",
       "icons": {
         "jarna3": "assets/notify/jarna-sk.png",
         "vallentuna2": "assets/notify/vallentuna-hockey.png",
-        "thh2": "assets/notify/thh.png"
+        "thh2": "assets/notify/thh.png",
+        "knivsta1": "assets/notify/knivsta-spartans.png"
       },
       "teams": [
         "Järna SK 3",
         "Vallentuna Hockey 2",
-        "THH 2"
+        "THH 2",
+        "Knivsta Spartans"
       ]
     },
     {
@@ -118,6 +121,7 @@
     "vallentuna2": "Vallentuna Hockey 2",
     "thh2": "THH 2",
     "jarna3": "Järna SK 3",
+    "knivsta1": "Knivsta Spartans",
     "vallentuna1": "Vallentuna Hockey 1",
     "foc1": "FOC Farsta",
     "viggbyholm1": "Viggbyholm 1",
@@ -136,6 +140,7 @@
     "vallentuna2": "assets/notify/vallentuna-hockey.png",
     "thh2": "assets/notify/thh.png",
     "jarna3": "assets/notify/jarna-sk.png",
+    "knivsta1": "assets/notify/knivsta-spartans.png",
     "vallentuna1": "assets/notify/vallentuna-hockey.png",
     "foc1": "assets/notify/foc-farsta.png",
     "viggbyholm1": "assets/notify/viggbyholm.png",
@@ -251,8 +256,8 @@
         },
         {
           "plan": 2,
-          "home": "thh2",
-          "away": "haninge1"
+          "home": "knivsta1",
+          "away": "thh2"
         }
       ]
     },
@@ -318,7 +323,7 @@
       "games": [
         {
           "plan": 1,
-          "home": "vasby1",
+          "home": "knivsta1",
           "away": "jarna3"
         },
         {
@@ -408,8 +413,8 @@
       "games": [
         {
           "plan": 1,
-          "home": "vasby1",
-          "away": "dif1"
+          "home": "knivsta1",
+          "away": "vasby1"
         },
         {
           "plan": 2,
@@ -444,8 +449,8 @@
       "games": [
         {
           "plan": 1,
-          "home": "dif1",
-          "away": "vallentuna2"
+          "home": "knivsta1",
+          "away": "dif1"
         },
         {
           "plan": 2,
@@ -469,6 +474,37 @@
           "plan": 2,
           "home": "jarna2",
           "away": "viggbyholm1"
+        }
+      ]
+    },
+    {
+      "key": "round-19",
+      "no": 19,
+      "start": "18:16",
+      "end": "18:33",
+      "games": [
+        {
+          "plan": 1,
+          "home": "knivsta1",
+          "away": "vallentuna2"
+        },
+        {
+          "plan": 2,
+          "home": "thh2",
+          "away": "haninge1"
+        }
+      ]
+    },
+    {
+      "key": "round-20",
+      "no": 20,
+      "start": "18:40",
+      "end": "18:57",
+      "games": [
+        {
+          "plan": 1,
+          "home": "vasby1",
+          "away": "dif1"
         }
       ]
     }

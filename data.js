@@ -73,6 +73,7 @@ window.CUP = {
     "Viggbyholm": 14,
     "Järna SK": 22,
     "THH": 20,
+    "Knivsta Spartans": 10,
   },
   // Omklädningsrum efter storlek: 10 & 9 störst, sedan 7 & 8, 4 & 5, minst 3 & 6. Största klubbarna i största rummen.
   lockerRooms: {
@@ -80,10 +81,11 @@ window.CUP = {
     "Djurgårdens IF": "6",
     "FOC Farsta": "3",
     "Haninge Anchors": "5",
-    "Järna SK": "9",
+    "Järna SK": "8",
     "Vallentuna Hockey": "7",
     "Viggbyholm": "4",
-    "Väsby Hockey": "8",
+    "Väsby Hockey": "9",
+    "Knivsta Spartans": "9", // delar rum 9 med Väsby Hockey
   },
 
   // Matchtröjor per klubb: [primär, sekundär]. Källa: klubbarnas registrerade färger hos Svenska Ishockeyförbundet
@@ -101,6 +103,7 @@ window.CUP = {
     "Vallentuna Hockey": ["Röd", "Vit"],
     "Viggbyholm": ["Röd", "Vit"],
     "Väsby Hockey": ["Grön", "Vit"],
+    "Knivsta Spartans": ["Svart", "Vit"], // antaget utifrån loggan – ej bekräftat av klubben
   },
 
   rules: [
@@ -128,6 +131,7 @@ window.CUP = {
     "Viggbyholm": ["#101d82", "#d50524"],
     "FOC Farsta": ["#0d2844", "#c8202f"],
     "Järna SK": ["#9b1111", "#17181c"],
+    "Knivsta Spartans": ["#17181c", "#a5865c"],
   },
   // Större logga där det finns plats (dörrskyltar)
   clubLogosLarge: {
@@ -142,6 +146,7 @@ window.CUP = {
     "Viggbyholm": "assets/clubs/viggbyholm.svg",
     "FOC Farsta": "assets/clubs/foc.png",
     "Järna SK": "assets/clubs/jarna.png",
+    "Knivsta Spartans": "assets/clubs/knivsta.png",
   },
 
   // id: { club, team, group }
@@ -152,6 +157,7 @@ window.CUP = {
     "vallentuna2": { club: "Vallentuna Hockey",     team: "Lag 2", group: "A" },
     "thh2":        { club: "THH",                   team: "Lag 2", group: "A" },
     "jarna3":      { club: "Järna SK",              team: "Lag 3", group: "A" },
+    "knivsta1":    { club: "Knivsta Spartans",      team: "Lag 1", group: "A" },
 
     "vallentuna1": { club: "Vallentuna Hockey",     team: "Lag 1", group: "B" },
     "foc1":        { club: "FOC Farsta",            team: "Lag 1", group: "B" },
@@ -185,7 +191,7 @@ window.CUP = {
     { type: "round", no: 4, start: "10:43", end: "11:00", games: [
       [1, "A", "haninge1", "jarna3"],
       [2, "B", "vasby2", "viggbyholm1"] ] },
-    // Lunch: [lag, nästa match] – null = klara för dagen. Kör "node tools/build-notify.mjs" efter ändringar (automatiska lunchnotiser). Fem sittningar à 25 min som inte överlappar (max ca 35 personer).
+    // Lunch: [lag, nästa match] – null = klara för dagen. Kör "node tools/build-notify.mjs" efter ändringar (automatiska lunchnotiser). Fem sittningar à 25 min som inte överlappar (max ca 35 personer; 12:00 ca 40 med Knivsta).
     { type: "lunch", start: "11:00", teams: [
       ["thh1", "12:18"], ["vasby1", "12:42"], ["foc1", "13:45"] ] },
     { type: "round", no: 5, start: "11:07", end: "11:32", games: [
@@ -193,9 +199,9 @@ window.CUP = {
       [2, "C", "haninge2", "thh3"] ] },
     { type: "round", no: 6, start: "11:39", end: "11:56", games: [
       [1, "A", "jarna3", "vallentuna2"],
-      [2, "A", "thh2", "haninge1"] ] },
+      [2, "A", "knivsta1", "thh2"] ] },
     { type: "lunch", start: "12:00", teams: [
-      ["jarna3", "12:42"], ["vallentuna2", "13:06"], ["thh2", "13:06"] ] },
+      ["jarna3", "12:42"], ["vallentuna2", "13:06"], ["thh2", "13:06"], ["knivsta1", "13:45"] ] },
     { type: "resurface", start: "12:03", end: "12:18" },
     { type: "round", no: 7, start: "12:18", end: "12:35", games: [
       [1, "B", "vallentuna1", "vasby2"],
@@ -214,7 +220,7 @@ window.CUP = {
       ["dif1", "14:09"], ["haninge1", "14:09"], ["thh3", null] ] },
     { type: "resurface", start: "13:30", end: "13:45" },
     { type: "round", no: 10, start: "13:45", end: "14:02", games: [
-      [1, "A", "vasby1", "jarna3"],
+      [1, "A", "knivsta1", "jarna3"],
       [2, "B", "foc1", "vasby2"] ] },
     { type: "round", no: 11, start: "14:09", end: "14:26", games: [
       [1, "A", "dif1", "haninge1"],
@@ -231,17 +237,23 @@ window.CUP = {
       [1, "A", "vallentuna2", "haninge1"],
       [2, "B", "jarna2", "vallentuna1"] ] },
     { type: "round", no: 15, start: "16:10", end: "16:27", games: [
-      [1, "A", "vasby1", "dif1"],
+      [1, "A", "knivsta1", "vasby1"],
       [2, "B", "viggbyholm1", "foc1"] ] },
     { type: "resurface", start: "16:34", end: "16:49" },
     { type: "round", no: 16, start: "16:49", end: "17:06", games: [
       [1, "B", "foc1", "jarna2"],
       [2, "B", "thh1", "vallentuna1"] ] },
     { type: "round", no: 17, start: "17:13", end: "17:30", games: [
-      [1, "A", "dif1", "vallentuna2"],
+      [1, "A", "knivsta1", "dif1"],
       [2, "A", "thh2", "vasby1"] ] },
     { type: "round", no: 18, start: "17:37", end: "17:54", games: [
       [1, "B", "vallentuna1", "foc1"],
       [2, "B", "jarna2", "viggbyholm1"] ] },
+    { type: "resurface", start: "18:01", end: "18:16" },
+    { type: "round", no: 19, start: "18:16", end: "18:33", games: [
+      [1, "A", "knivsta1", "vallentuna2"],
+      [2, "A", "thh2", "haninge1"] ] },
+    { type: "round", no: 20, start: "18:40", end: "18:57", games: [
+      [1, "A", "vasby1", "dif1"] ] },
   ],
 };
