@@ -641,13 +641,13 @@
   }
 
   // "Alla möter alla" stämmer inte för en grupp med fler lag än det finns matcher till (t.ex. 7 lag, max 5 matcher).
+  const typicalGames = (ids) => { const c = {}; ids.forEach((id) => { const n = gamesFor(id).length; c[n] = (c[n] || 0) + 1; });
+    return +Object.keys(c).sort((a, b) => c[b] - c[a] || b - a)[0]; };
   function groupFormat() {
     const parts = Object.keys(C.groups).map((g) => {
       const ids = Object.keys(C.teams).filter((id) => team(id).group === g), n = allGames.filter((x) => x.group === g).length;
       if (n === ids.length * (ids.length - 1) / 2) return null;
-      const per = ids.map((id) => gamesFor(id).length), max = Math.max(...per), most = per.filter((x) => x !== max).length ? Math.min(...per) : max;
-      const extra = ids.filter((id) => gamesFor(id).length !== most);
-      return `${C.groups[g].short} (${ids.length} lag): ${most} matcher per lag${extra.length ? ` (${extra.map((id) => `${esc(teamName(id))} spelar ${gamesFor(id).length}`).join(", ")})` : ""}`;
+      return `${C.groups[g].short} (${ids.length} lag): ${typicalGames(ids)} matcher per lag`;
     }).filter(Boolean);
     return parts.length ? `Alla möter alla i sin grupp, utom ${parts.join("; ")}` : "Alla möter alla i sin grupp";
   }
@@ -656,8 +656,7 @@
       <div class="grid grid-3">${Object.keys(C.groups).map((g) => {
         const ids = Object.keys(C.teams).filter((id) => team(id).group === g);
         const n = allGames.filter((x) => x.group === g).length;
-        const per = ids.map((id) => gamesFor(id).length), lo = Math.min(...per), hi = Math.max(...per);
-        const fmt = n === ids.length * (ids.length - 1) / 2 ? "alla möter alla" : `${lo === hi ? lo : `${lo}–${hi}`} matcher per lag`;
+        const fmt = n === ids.length * (ids.length - 1) / 2 ? "alla möter alla" : `${typicalGames(ids)} matcher per lag`;
         return `<div class="card group-card"><h3>${esc(C.groups[g].name)} <span class="tag ${g}">${g}</span></h3>
           <p class="muted" style="margin:-4px 0 12px;font-size:13.5px">${ids.length} lag · ${n} matcher · ${g === "C" ? "2 × 12 min" : "2 × 8 min"} · ${fmt}</p>
           <div class="team-list">${ids.map((id) => `<div class="team-item">${teamRow(id)}</div>`).join("")}</div></div>`;
