@@ -103,7 +103,7 @@ window.CUP = {
     "Vallentuna Hockey": ["Röd", "Vit"],
     "Viggbyholm": ["Röd", "Vit"],
     "Väsby Hockey": ["Grön", "Vit"],
-    "Knivsta Spartans": ["Svart", "Vit"], // antaget utifrån loggan – ej bekräftat av klubben
+    "Knivsta Spartans": ["Mörkgrå", "Vit"],
   },
 
   rules: [

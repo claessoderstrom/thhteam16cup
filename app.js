@@ -135,7 +135,7 @@
   // Räknar ut vilken tröja varje lag har i varje match: färgerna får aldrig krocka, varje lag byter max en gång
   // under dagen, och i första hand spelar lagen i sin primära tröja.
   const JERSEY_HEX = { "Röd": "#c8102e", "Vit": "#ffffff", "Gul": "#f6c700", "Grön": "#15803d", "Lila": "#7e3fa6",
-    "Blå": "#1d4ed8", "Svart": "#1a1a1a", "Orange": "#ea6a12", "Grå": "#8a929c", "Ljusblå": "#5aa9e6" };
+    "Blå": "#1d4ed8", "Svart": "#1a1a1a", "Orange": "#ea6a12", "Grå": "#8a929c", "Mörkgrå": "#3c4248", "Ljusblå": "#5aa9e6" };
   const jerseysOf = (id) => (C.jerseys || {})[team(id).club] || null;
   const JERSEY = (function plan() {
     const out = {}; // "omgång|lag" -> { color, alt, change }
