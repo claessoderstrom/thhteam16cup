@@ -985,7 +985,7 @@
     app.querySelectorAll("[data-lunch]").forEach((b) => b.addEventListener("click", async () => {
       const l = C.schedule.find((e) => e.type === "lunch" && lunchKey(e) === b.dataset.lunch); if (!l) return;
       const text = lunchText(l);
-      if (!confirm(`Skicka lunchnotisen nu – till dem som följer lagen och dem som inte följer något lag?\n\n🍽️ Lunch kl ${l.start}\n${text}\n\n(Den automatiska notisen för sittningen skickas då inte.)`)) return;
+      if (!confirm(`Skicka lunchnotisen nu – till dem som följer lagen och dem som inte följer något lag?\n\n🍽️ Lunch kl ${l.start}\n${text}\n\n${dayStatus().phase === "before" ? "(Test före cupdagen – den automatiska notisen den 9/1 påverkas inte.)" : "(Den automatiska notisen för sittningen skickas då inte.)"}`)) return;
       funk.busy = true; funk.lunchStatus = null; render();
       try {
         const n = await funkNotify(`🍽️ Lunch kl ${l.start}`, text, "./#schema", { tag: "lunch-" + lunchKey(l), renotify: true, mark: lunchKey(l), teams: l.teams.map(([t]) => t),

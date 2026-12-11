@@ -223,7 +223,8 @@ export default {
         const { title, body, url, tag, renotify, mark, teams, lunch } = await req.json();
         if (!title || !body) return json(req, { error: "title and body required" }, 400);
         // mark = lunchsittningens nyckel: skickad för hand, så den automatiska hoppar över den.
-        if (typeof mark === "string" && mark) await markSent(env, mark.slice(0, 200), `${hm(sthlm(new Date()).min)} (för hand)`);
+        // Bara på cupdagen – ett testutskick före cupen får inte stoppa de automatiska notiserna.
+        if (typeof mark === "string" && mark && sthlm(new Date()).date === (env.CUP_DATE || CUP_DATE)) await markSent(env, mark.slice(0, 200), `${hm(sthlm(new Date()).min)} (för hand)`);
         return json(req, { id: await createMsg(env, { title, body, url, tag, renotify, teams, lunch }) });
       }
       if (req.method === "POST" && path === "/push") {
