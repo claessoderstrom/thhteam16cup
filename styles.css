@@ -756,3 +756,21 @@ html.tyra-open, html.tyra-open body { overflow: hidden; }
 .tyra .q-quick::-webkit-scrollbar { display: none; }
 .tyra .q-quick .q-chip { white-space: nowrap; flex: none; }
 .tyra .tyra-form { border-top: 0; }
+
+/* ---------- användarstatistik (funktionär) ---------- */
+.usage h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.usage h3 small { font-size: 13px; font-weight: 500; }
+.usage h4 { margin: 14px 0 8px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.usage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.usage-grid div { background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.usage-grid b { display: block; font-size: 26px; color: var(--red); line-height: 1.1; }
+.usage-grid span { font-size: 13px; color: var(--muted); }
+.usage-os { margin: 12px 0 0; }
+.usage-days { display: flex; flex-direction: column; gap: 5px; }
+.usage-day { display: grid; grid-template-columns: 44px 1fr 36px; align-items: center; gap: 8px; font-size: 13.5px; }
+.usage-day i { display: block; height: 12px; border-radius: 6px; background: var(--gold); }
+.usage-day.cup i { background: var(--red); }
+.usage-day b { text-align: right; }
+.usage-teams { display: flex; flex-wrap: wrap; gap: 6px; }
+.usage-team { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px 4px 4px; font-size: 13.5px; }
+.usage-team .av { width: 22px; height: 22px; font-size: 9px; padding: 1px; }

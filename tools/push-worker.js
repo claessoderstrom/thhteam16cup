@@ -214,7 +214,39 @@ export default {
         if (typeof endpoint === "string") await env.SUBS.delete(await subKey(endpoint));
         return json(req, { ok: true });
       }
+      // Anonym användarstatistik: en signal per enhet och dygn (eller när något ändras). Inga personuppgifter –
+      // bara ett slumpat id, om appen öppnats från hemskärmen, typ av enhet och vilka lag som följs.
+      if (req.method === "POST" && path === "/hit") {
+        const origin = req.headers.get("Origin") || "";
+        if (!/^https:\/\/claessoderstrom\.github\.io$/.test(origin)) return json(req, { error: "origin" }, 403);
+        const b = await req.json().catch(() => ({}));
+        if (typeof b.id !== "string" || !/^[a-z0-9]{16,32}$/.test(b.id)) return json(req, { error: "bad id" }, 400);
+        const day = sthlm(new Date()).date.slice(5).replace("-", ""); // MMDD
+        const key = "dev:" + b.id, old = (await env.SUBS.getWithMetadata(key)).metadata || null;
+        const teams = Array.isArray(b.teams) ? b.teams.filter((t) => typeof t === "string" && /^[a-z0-9]{1,20}$/.test(t)).slice(0, 8) : [];
+        const os = ["i", "a", "d"].includes(b.os) ? b.os : "d";
+        const ds = old && Array.isArray(old.ds) ? old.ds.slice(-59) : [];
+        if (!ds.includes(day)) ds.push(day);
+        const meta = { f: (old && old.f) || day, ds, s: b.standalone || (old && old.s) ? 1 : 0, o: os, t: teams };
+        if (!old || JSON.stringify(old) !== JSON.stringify(meta)) await env.SUBS.put(key, "1", { metadata: meta, expirationTtl: 60 * 60 * 24 * 120 });
+        return json(req, { ok: true });
+      }
       if (!isAdmin) return json(req, { error: "unauthorized" }, 401);
+      if (req.method === "GET" && path === "/usage") {
+        const devs = []; let cursor;
+        do { const l = await env.SUBS.list({ prefix: "dev:", cursor }); devs.push(...l.keys.map((k) => k.metadata).filter(Boolean)); cursor = l.list_complete ? null : l.cursor; } while (cursor);
+        const today = sthlm(new Date()).date.slice(5).replace("-", ""), perDay = {}, teams = {}, os = { i: 0, a: 0, d: 0 };
+        let installed = 0, following = 0;
+        for (const d of devs) {
+          (d.ds || []).forEach((x) => { perDay[x] = (perDay[x] || 0) + 1; });
+          if (d.s) installed++; if ((d.t || []).length) following++;
+          (d.t || []).forEach((t) => { teams[t] = (teams[t] || 0) + 1; });
+          os[d.o] = (os[d.o] || 0) + 1;
+        }
+        let subs = 0; cursor = undefined;
+        do { const l = await env.SUBS.list({ prefix: "sub:", cursor }); subs += l.keys.length; cursor = l.list_complete ? null : l.cursor; } while (cursor);
+        return json(req, { total: devs.length, today: perDay[today] || 0, installed, following, subscribers: subs, os, teams, perDay });
+      }
       if (req.method === "GET" && path === "/stats") {
         let n = 0, cursor; do { const l = await env.SUBS.list({ prefix: "sub:", cursor }); n += l.keys.length; cursor = l.list_complete ? null : l.cursor; } while (cursor);
         return json(req, { subscribers: n });

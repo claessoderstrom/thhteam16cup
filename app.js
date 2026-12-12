@@ -42,7 +42,7 @@
   function toggleFav(id) {
     const f = getFavs();
     setFavs(f.includes(id) ? f.filter((x) => x !== id) : f.concat(id));
-    pushSync();
+    pushSync(); trackUsage();
     renderMsgbar();
   }
 
@@ -345,6 +345,22 @@
   function pushSync() {
     if (PUSH && pushState.sub && window.Notification && Notification.permission === "granted")
       pushPost("/subscribe", { subscription: pushState.sub.toJSON(), teams: getFavs() }).catch(() => {});
+  }
+  // Anonym användarstatistik (se tools/push-worker.js /hit): ett slumpat id per enhet, högst en signal per dygn
+  // – eller när något ändras (öppnad från hemskärmen, andra lag följs). Inga personuppgifter.
+  function trackUsage() {
+    try {
+      if (!PUSH || new URLSearchParams(location.search).has("now") || !/\.github\.io$/.test(location.hostname)) return;
+      let id = localStorage.getItem("thhcup.uid");
+      if (!id) { const a = new Uint8Array(12); crypto.getRandomValues(a); id = Array.from(a, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 20); localStorage.setItem("thhcup.uid", id); }
+      const ua = navigator.userAgent;
+      const os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "i" : /Android/.test(ua) ? "a" : "d";
+      const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      const teams = getFavs().slice().sort(), day = new Date().toISOString().slice(0, 10);
+      const sig = [day, standalone ? 1 : 0, os, teams.join(",")].join("|");
+      if (localStorage.getItem("thhcup.hitSig") === sig) return;
+      pushPost("/hit", { id, standalone, os, teams }).then(() => localStorage.setItem("thhcup.hitSig", sig)).catch(() => {});
+    } catch (e) {}
   }
   async function pushOff() {
     const sub = pushState.sub;
@@ -1013,6 +1029,41 @@
     </section>`;
   }
 
+  // Användarstatistik (anonym, från notistjänsten /usage)
+  function loadUsage() {
+    if (!PUSH || !pushKey() || funk.usageLoading) return;
+    funk.usageLoading = true;
+    funkPushApi("/usage").then((r) => { funk.usage = r; }).catch(() => { funk.usage = null; })
+      .then(() => { funk.usageLoading = false; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
+  }
+  function funkUsageSection() {
+    if (!PUSH || !pushKey()) return "";
+    if (funk.usage === undefined) { funk.usage = false; loadUsage(); }
+    const u = funk.usage;
+    const head = `<h3>📊 Användning av appen <small><button class="linkbtn" id="usage-refresh">${funk.usageLoading ? "Hämtar…" : "Uppdatera"}</button></small></h3>`;
+    if (!u) return `<section class="card info-card usage">${head}<p class="muted" style="margin:0">${u === null ? "Statistiken kunde inte hämtas just nu." : "Hämtar statistik…"}</p></section>`;
+    const pct = (n) => (u.total ? Math.round((100 * n) / u.total) : 0);
+    const yk = (d) => (d < "0700" ? "1" : "0") + d; // dec före jan (cupen är över årsskiftet)
+    const days = Object.keys(u.perDay || {}).sort((a, b) => yk(a).localeCompare(yk(b))).slice(-14), max = Math.max(1, ...days.map((d) => u.perDay[d]));
+    const cupDay = C.date.slice(5).replace("-", "");
+    const dayLbl = (d) => `${+d.slice(2)}/${+d.slice(0, 2)}`;
+    const topTeams = Object.entries(u.teams || {}).filter(([id]) => team(id)).sort((a, b) => b[1] - a[1]);
+    return `<section class="card info-card usage">${head}
+      <div class="usage-grid">
+        <div><b>${u.total}</b><span>enheter totalt</span></div>
+        <div><b>${u.today}</b><span>i dag</span></div>
+        <div><b>${u.installed}</b><span>på hemskärmen (${pct(u.installed)} %)</span></div>
+        <div><b>${u.following}</b><span>följer ett lag</span></div>
+        <div><b>${u.subscribers}</b><span>har notiser på</span></div>
+      </div>
+      <p class="usage-os">📱 iPhone/iPad <b>${u.os.i || 0}</b> · 🤖 Android <b>${u.os.a || 0}</b> · 💻 Dator <b>${u.os.d || 0}</b></p>
+      ${days.length ? `<h4>Unika enheter per dag</h4><div class="usage-days">${days.map((d) => `<div class="usage-day${d === cupDay ? " cup" : ""}"><span>${dayLbl(d)}</span><i style="width:${Math.max(3, Math.round((100 * u.perDay[d]) / max))}%"></i><b>${u.perDay[d]}</b></div>`).join("")}</div>` : ""}
+      ${topTeams.length ? `<h4>Mest följda lag</h4><div class="usage-teams">${topTeams.map(([id, n]) => `<span class="usage-team">${avatar(id)}${esc(teamName(id))} <b>${n}</b></span>`).join("")}</div>` : ""}
+      <p class="muted" style="margin:10px 0 0;font-size:13px">Räknas anonymt per telefon/dator. ”På hemskärmen” räknas när appen öppnats därifrån. Samma person med två enheter räknas två gånger.</p>
+    </section>`;
+  }
+  document.addEventListener("click", (e) => { if (e.target && e.target.id === "usage-refresh") { e.preventDefault(); loadUsage(); render(); } });
+
   function funkMessagesSection() {
     const status = funk.msgStatus ? `<p class="funk-status${funk.msgError ? " err" : ""}">${esc(funk.msgStatus)}</p>` : "";
     if (funk.token === undefined) return `<section class="card info-card"><h3>📣 Meddelanden</h3><p class="muted">Laddar…</p></section>`;
@@ -1182,6 +1233,7 @@
       <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
       ${funkDelaySection()}
       ${funkMessagesSection()}
+      ${funkUsageSection()}
       ${missingClubs.length ? `<div class="funk-warn">${ICON.target}<span>Antal saknas för <b>${missingClubs.map((c) => esc(c.club)).join(", ")}</b> – summorna är därför minimivärden.</span></div>` : ""}
       <section class="stats">
         <div class="card stat"><b>${allIds.length}</b><span>lag</span></div>
@@ -1707,6 +1759,7 @@
 
   setInterval(tickCountdown, 1000);
   loadMessages();
+  setTimeout(trackUsage, 1500);
   setInterval(loadMessages, 60000);
   // Live: schemat uppdateras var 15:e sekund (utan att sidan hoppar), övriga vyer varje minut.
   let lastMin = -1;
@@ -1717,7 +1770,7 @@
     if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && location.hash !== "#funk") { lastMin = st.min; render(); }
   }, 15000);
   // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); applyLive(); if (!document.getElementById("timeline") && location.hash !== "#funk") render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); trackUsage(); applyLive(); if (!document.getElementById("timeline") && location.hash !== "#funk") render(); } });
 
   // ---------- lägg till på hemskärmen ----------
   const INSTALL_KEY = "thhcup.installDismissed";
