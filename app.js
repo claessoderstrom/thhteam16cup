@@ -471,7 +471,7 @@
         <h2 class="section-title">${favs.length || state.editFavs ? "Mina lag" : "Följ ditt lag"}${favs.length && !state.editFavs ? `<small><button class="linkbtn" id="fav-edit">Ändra</button></small>` : ""}</h2>
         ${favBlock}
       </section>
-      <a class="card cta ask-cta" href="#fraga" style="text-decoration:none"><div><h3 class="ask-h">${SPARKLE} Fråga Tyra</h3><p class="muted" style="margin:4px 0 0">När spelar ni? Var är lunchen? Vilket rum? Tyra svarar direkt på frågor om cupen.</p></div><span class="btn">Fråga Tyra</span></a>
+      <a class="card cta ask-cta" href="#fraga" style="text-decoration:none"><div><h3 class="ask-h">${SPARKLE} Tyra</h3><p class="muted" style="margin:4px 0 0">När spelar ni? Var är lunchen? Vilket rum? Tyra svarar direkt på frågor om cupen.</p></div><span class="btn">Öppna</span></a>
       <section class="stats">
         <div class="card stat"><b>${Object.keys(C.teams).length}</b><span>lag</span></div>
         <div class="card stat"><b>${allGames.length}</b><span>matcher</span></div>
@@ -1623,13 +1623,13 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTyra(); });
   // Alla länkar till #fraga öppnar Tyra i stället för att byta sida
   document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest('a[href="#fraga"]'); if (a) { e.preventDefault(); openTyra(); } });
-  // Flytande knapp "Fråga Tyra" (inte på schemat, funktionärs- eller utskriftssidorna, eller när rutan är öppen)
+  // Flytande knapp "Tyra" (inte på schemat, funktionärs- eller utskriftssidorna, eller när rutan är öppen)
   let fabView = "hem";
   function askFab(view) {
     if (view) fabView = view;
     let b = document.getElementById("ask-fab");
     if (!b) { b = document.createElement("a"); b.id = "ask-fab"; b.className = "ask-fab no-print"; b.href = "#fraga"; b.setAttribute("aria-label", "Fråga Tyra");
-      b.innerHTML = `${SPARKLE}<span>Fråga Tyra</span>`; document.body.appendChild(b); }
+      b.innerHTML = `${SPARKLE}<span>Tyra</span>`; document.body.appendChild(b); }
     const open = document.getElementById("tyra") && !document.getElementById("tyra").hidden;
     b.hidden = open || ["schema", "funk", "affisch", "skylt-hyllan", "skylt-rum"].includes(fabView);
   }
