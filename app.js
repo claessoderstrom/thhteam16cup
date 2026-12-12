@@ -471,6 +471,7 @@
         <h2 class="section-title">${favs.length || state.editFavs ? "Mina lag" : "Följ ditt lag"}${favs.length && !state.editFavs ? `<small><button class="linkbtn" id="fav-edit">Ändra</button></small>` : ""}</h2>
         ${favBlock}
       </section>
+      <a class="card cta ask-cta" href="#fraga" style="text-decoration:none"><div><h3>💬 Fråga cupen</h3><p class="muted" style="margin:4px 0 0">När spelar ni? Var är lunchen? Vilket rum? Fråga – svaret kommer direkt.</p></div><span class="btn">Fråga</span></a>
       <section class="stats">
         <div class="card stat"><b>${Object.keys(C.teams).length}</b><span>lag</span></div>
         <div class="card stat"><b>${allGames.length}</b><span>matcher</span></div>
@@ -1430,6 +1431,173 @@
     if (again) again.addEventListener("click", () => showInstall(true));
   }
 
+  // ---------- Fråga cupen (enkel frågehjälp utan AI) ----------
+  // Känner igen vanliga ord i frågan och räknar fram svaret ur appens egen data (följer tidsjusteringen).
+  const norm = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9: ]+/g, " ").replace(/\s+/g, " ").trim();
+  // Smeknamn per klubb (normaliserade)
+  const CLUB_WORDS = {
+    "THH": ["thh", "hanviken", "tyreso hanviken", "tyreso"],
+    "Väsby Hockey": ["vasby"], "Vallentuna Hockey": ["vallentuna"], "FOC Farsta": ["foc", "farsta"],
+    "Djurgårdens IF": ["djurgarden", "djurgardens", "dif", "djurgaarden"], "Haninge Anchors": ["haninge", "anchors"],
+    "Viggbyholm": ["viggbyholm", "viggby"], "Järna SK": ["jarna"], "Knivsta Spartans": ["knivsta", "spartans"],
+  };
+  const qClub = (club) => (club === "THH" ? "Tyresö Hanviken Hockey" : club);
+  const hasWord = (q, w) => (" " + q + " ").includes(" " + w + " ") || (w.length >= 5 && q.includes(w));
+  // Vilka lag frågan gäller: klubbnamn (+ ev. lagnummer), annars de lag man följer.
+  function askTeams(q) {
+    const found = [];
+    for (const [club, words] of Object.entries(CLUB_WORDS)) {
+      const w = words.find((x) => hasWord(q, x)); if (!w) continue;
+      const ids = Object.keys(C.teams).filter((id) => team(id).club === club);
+      const after = q.slice(q.indexOf(w) + w.length).match(/^[a-z ]{0,12}?(\d)\b/) || q.match(/\blag\s*(\d)\b/);
+      const byNo = after && ids.filter((id) => team(id).team === `Lag ${after[1]}`);
+      if (byNo && byNo.length) { found.push(...byNo); continue; }
+      const fav = ids.filter((id) => isFav(id));
+      found.push(...(fav.length ? fav : ids));
+    }
+    return { ids: [...new Set(found)], explicit: found.length > 0 };
+  }
+  const nowMin = () => { const st = dayStatus(); return st.phase === "live" || st.phase === "morning" ? st.min : st.phase === "after" ? 99999 : -1; };
+  const vsLine = (g, id) => {
+    const opp = g.home === id ? g.away : g.home, j = jerseyFor(g.round.no, id);
+    return `<b>kl ${g.round.start}</b> på <span class="plan p${g.plan}">Plan ${g.plan}</span> mot <a href="#lag/${opp}">${esc(teamName(opp))}</a>${j ? ` · ${jerseyChip(j)}` : ""}${j && j.change ? ` <b class="q-warn">Byt till ${esc(j.color.toLowerCase())} tröja!</b>` : ""}`;
+  };
+  const delayNote = () => (delay.min ? `<p class="q-note">⏱ Schemat ligger ${delayText(delay.min)} – tiderna ovan är uppdaterade.</p>` : "");
+  const teamLink = (id) => `<a href="#lag/${id}">${esc(teamName(id))}</a>`;
+  const listJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " och " + a[a.length - 1] : a[0] || "");
+
+  const TEAM_INTENTS = [
+    { key: "jersey", words: ["troja", "trojor", "trojan", "trojfarg", "farg", "stall", "matchstall", "matchtroja"], answer: (id) => {
+      const gs = gamesFor(id);
+      return `<p><b>${teamLink(id)}</b> – matchtröja: ${jerseySummary(id) || "–"}</p><ul class="q-list">${gs.map((g) => `<li>${vsLine(g, id)}</li>`).join("")}</ul>`; } },
+    { key: "lunch", words: ["lunch", "ata", "ater", "mat", "maten", "lunchen"], answer: (id) => {
+      const l = lunchFor(id);
+      return l ? `<p>🍽️ <b>${teamLink(id)}</b> äter lunch <b>kl ${l.start}</b> i föreningslokalen (ca 25 min) – ${esc(lunchNote(l.next))}.</p>` : `<p>${teamLink(id)} har ingen lunchtid i schemat.</p>`; } },
+    { key: "locker", words: ["omkladningsrum", "omkladningsrummet", "rum", "rummet", "omklad", "byta om", "omkladning"], answer: (id) => {
+      const r = lockerFor(team(id).club), shared = r && Object.entries(C.lockerRooms).filter(([c, n]) => n === r && c !== team(id).club).map(([c]) => qClub(c));
+      return r ? `<p>🚪 <b>${teamLink(id)}</b> har <b>omklädningsrum ${esc(r)}</b>${shared.length ? ` (delar med ${esc(listJoin(shared))})` : ""}.</p>` : `<p>Omklädningsrum för ${teamLink(id)} meddelas senare.</p>`; } },
+    { key: "group", words: ["grupp", "gruppen", "motstandare", "moter", "mota", "niva"], answer: (id) => {
+      const opp = [...new Set(gamesFor(id).map((g) => (g.home === id ? g.away : g.home)))];
+      return `<p><b>${teamLink(id)}</b> spelar i <a href="#grupper">${esc(C.groups[team(id).group].name)}</a> och möter ${listJoin(opp.map(teamLink))}.</p>`; } },
+    { key: "all", words: ["alla matcher", "matcherna", "schema", "schemat", "hela dagen", "hur manga matcher"], answer: (id) => {
+      const gs = gamesFor(id), m = nowMin();
+      return `<p><b>${teamLink(id)}</b> spelar ${gs.length} matcher:</p><ul class="q-list">${gs.map((g) => `<li${evEnd(g.round) <= m ? ' class="q-past"' : ""}>${vsLine(g, id)}</li>`).join("")}</ul>${delayNote()}`; } },
+    { key: "next", words: ["nasta", "spelar", "match", "matchen", "nar borjar", "dags", "sen"], answer: (id) => {
+      const m = nowMin(), gs = gamesFor(id), left = gs.filter((g) => evEnd(g.round) > m);
+      if (!left.length) return `<p><b>${teamLink(id)}</b> har spelat klart för dagen. Bra kämpat! 🏒</p>`;
+      const [n, ...rest] = left, live = m >= toMin(n.round.start) && m < evEnd(n.round);
+      return `<p>${live ? "🔴 <b>Spelar just nu:</b>" : "🏒 <b>Nästa match:</b>"} ${teamLink(id)} ${vsLine(n, id)}</p>${rest.length ? `<p class="q-sub">Därefter:</p><ul class="q-list">${rest.map((g) => `<li>${vsLine(g, id)}</li>`).join("")}</ul>` : `<p class="q-sub">Det är lagets sista match för dagen.</p>`}${delayNote()}`; } },
+  ];
+
+  const GENERAL = [
+    { words: ["forsen", "forsenat", "forsenad", "forsening", "ligger efter", "ligger fore", "ligger schemat", "schemat efter", "schemat fore", "tidsjustering", "i tid", "sent", "forsenade"], answer: () =>
+      delay.min ? `<p>⏱ Schemat ligger just nu <b>${delayText(delay.min)}</b>. Alla tider i appen är redan uppdaterade.</p>` : `<p>✅ Inga förseningar är rapporterade – schemat gäller som det står.</p>` },
+    { words: ["parkering", "parkera", "parkeringen", "bil"], answer: () => `<p>🚗 ${esc(C.venue.parking)}</p>${mapButtonsSmall()}` },
+    { words: ["adress", "hitta", "karta", "vagbeskrivning", "ligger hallen", "var ar hallen", "fontana", "fontanahallen", "hitta dit", "aka"], answer: () =>
+      `<p>📍 <b>${esc(C.venue.name)}</b>, ${esc(C.venue.address)}</p>${mapButtonsSmall()}<p class="q-note">🚗 ${esc(C.venue.parking)}</p>` },
+    { words: ["puck", "puckar", "puckkastning", "puckkastningen", "kasta puck"], answer: () => puckEvent ?
+      `<p>🏒 <b>${esc(C.puckThrow.title)} kl ${puckEvent.start}–${puckEvent.end}.</b> ${esc(C.puckThrow.reminder)}!</p>` : `<p>Ingen puckkastning finns i schemat.</p>` },
+    { words: ["kafe", "kafeteria", "kiosk", "kaffe", "fika", "godis", "kopa", "dricka", "dryck", "hungrig", "korv", "swish"], answer: () =>
+      `<p>☕ ${esc(C.food.find((f) => /kafeteria/i.test(f)) || "Kafeteria finns i ishallen.")}</p>${C.leaderFika ? `<p class="q-note">Ledare: ${esc(C.leaderFika.text)} ${esc(C.leaderFika.where)}</p>` : ""}` },
+    { words: ["ledarfika", "ledare fika", "hyllan"], answer: () => `<p>☕ ${esc(C.leaderFika.text)}</p><p>${esc(C.leaderFika.where)}</p><p class="q-note">${esc(C.leaderFika.rule)}</p>` },
+    { words: ["lunch", "lunchen", "lunchtider", "ata", "mat", "maten", "foreningslokal", "foreningslokalen", "mellanmal"], answer: () => {
+      const ls = C.schedule.filter((e) => e.type === "lunch");
+      return `<p>🍽️ Lunchen serveras i föreningslokalen – gå förbi alla omklädningsrum, ta trappan upp och sedan första dörren till vänster. Ca 25 min per sittning.</p>
+        <ul class="q-list">${ls.map((e) => `<li><b>kl ${e.start}</b> – ${listJoin(e.teams.map(([t]) => teamLink(t)))}</li>`).join("")}</ul>${delayNote()}`; } },
+    { words: ["regler", "regel", "speltid", "hur lange", "period", "perioder", "minuter", "spolning", "spolas", "rullande"], answer: () => {
+      const rs = C.schedule.filter((e) => e.type === "resurface").map((e) => `${e.start}–${e.end}`);
+      return `<ul class="q-list">${C.rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>${rs.length ? `<p class="q-note">Spolning: ${rs.join(", ")}</p>` : ""}`; } },
+    { words: ["slipa", "slipning", "skridsko", "skridskor", "skridskorna", "materialare", "slip"], answer: () =>
+      `<p>⛸️ ${esc(C.sharpening.text)} ${esc(C.sharpening.emergency)}</p><div class="btn-row">${C.sharpening.contacts.map((c) => `<a class="btn" href="${esc(c.href)}">${ICON.phone} Ring ${esc(c.name)}</a>`).join("")}</div>` },
+    { words: ["samling", "samlas", "ledargenomgang", "genomgang", "morgon", "morgonen", "borjar", "start", "startar", "oppnar", "nar ska vi vara"], answer: () =>
+      `<ul class="q-list">${(C.morning || []).map((m) => `<li><b>kl ${esc(m.time)}</b> – ${esc(m.title)}: ${esc(m.text)}</li>`).join("")}<li><b>kl ${C.schedule[0].start}</b> – första matchen</li></ul>` },
+    { words: ["slutar", "sista matchen", "sista match", "klart", "hem", "avslutning", "prisutdelning"], answer: () =>
+      `<p>🏁 Sista omgången spelas <b>kl ${rounds[rounds.length - 1].start}–${rounds[rounds.length - 1].end}</b>.</p>${delayNote()}` },
+    { words: ["nu", "just nu", "pagar", "vad hander"], answer: () => {
+      const m = nowMin();
+      if (m < 0) return `<p>Cupen spelas <b>lördag 9 januari 2027</b>. Första matchen börjar kl ${C.schedule[0].start}.</p>`;
+      if (m === 99999) return `<p>Cupen är slut för i år – tack för i dag! 🏒</p>`;
+      const cur = C.schedule.find((e) => e.type !== "lunch" && slotState(e, m) === "now"), next = rounds.find((r) => toMin(r.start) > m);
+      const g = (r) => `<ul class="q-list">${r.games.map((x) => `<li><span class="plan p${x[0]}">Plan ${x[0]}</span> ${teamLink(x[2])} – ${teamLink(x[3])}</li>`).join("")}</ul>`;
+      return `${cur ? cur.type === "round" ? `<p>🔴 <b>Pågår nu</b> (omgång ${cur.no}, till ${cur.end}):</p>${g(cur)}` : `<p>Just nu: ${cur.type === "puck" ? "puckkastning" : "spolning"} till ${cur.end}.</p>` : `<p>Ingen match pågår just nu.</p>`}
+        ${next ? `<p class="q-sub">Nästa omgång kl ${next.start}:</p>${g(next)}` : ""}`; } },
+    { words: ["kontakt", "kontakta", "ring", "ringa", "telefon", "mail", "mejl", "fraga nagon", "ansvarig", "arrangor"], answer: () =>
+      `<p>📞 Kontakta ${esc(C.contact.role.toLowerCase())} <b>${esc(C.contact.name)}</b>.</p><div class="btn-row"><a class="btn" href="${esc(C.contact.phoneHref)}">${ICON.phone} ${esc(C.contact.phone)}</a><a class="btn ghost" href="mailto:${esc(C.contact.email)}">${ICON.mail} Maila</a></div>` },
+    { words: ["toalett", "toaletter", "toa", "wc"], answer: () => `<p>Det finns ingen information om toaletter i appen – fråga någon funktionär i hallen.</p>` },
+    { words: ["omkladningsrum", "rum", "omklad"], answer: () =>
+      `<ul class="q-list">${clubList().map(({ club }) => `<li>${esc(qClub(club))}: <b>${lockerFor(club) ? "rum " + esc(lockerFor(club)) : "meddelas senare"}</b></li>`).join("")}</ul>` },
+    { words: ["troja", "trojor", "farg", "stall"], answer: () => `<p>Varje lags tröja i varje match finns på <a href="#trojor">tröjsidan</a>. Skriv lagets namn, t.ex. ”vilken tröja har ${esc(teamName(Object.keys(C.teams)[0]))}”.</p>` },
+    { words: ["grupp", "grupper", "lag", "vilka lag", "deltar"], answer: () => `<p>${Object.keys(C.teams).length} lag i ${Object.keys(C.groups).length} grupper – se <a href="#grupper">Grupper</a>.</p>` },
+    { words: ["notis", "notiser", "pushnotis", "aviseringar"], answer: () => `<p>🔔 Slå på notiser under <a href="#info">Info</a>. Följer du ett lag med ★ får du en notis 10 min före lagets matcher och när det är dags för lunch.</p>` },
+    { words: ["hej", "hallo", "tjena", "tja"], answer: () => `<p>Hej! 👋 Fråga om matcher, tider, lunch, omklädningsrum, tröjor, parkering och annat om cupen.</p>` },
+  ];
+  const mapButtonsSmall = () => `<div class="btn-row"><a class="btn ghost" href="${esc(C.venue.googleMaps)}" target="_blank" rel="noopener">${ICON.pin} Google Maps</a><a class="btn ghost" href="${esc(C.venue.appleMaps)}" target="_blank" rel="noopener">${ICON.pin} Apple Kartor</a></div>`;
+  const matchWords = (q, words) => words.some((w) => hasWord(q, w));
+
+  // Returnerar { html } eller { askTeam: true } när laget saknas.
+  function answerQuestion(raw) {
+    const q = norm(raw);
+    if (!q) return { html: "" };
+    const { ids, explicit } = askTeams(q);
+    const aboutUs = explicit || /\b(mitt lag|vart lag|vi|vara|mitt)\b/.test(q);
+    let intent = TEAM_INTENTS.find((it) => matchWords(q, it.words));
+    const general = GENERAL.find((it) => matchWords(q, it.words));
+    // Bara lagnamn eller "mitt lag" utan ämne = nästa match
+    if (!intent && !general && aboutUs) intent = TEAM_INTENTS.find((it) => it.key === "next");
+    // Lagfrågor när ett lag nämns (eller "vi/mitt lag"), annars vinner allmänna svar
+    if (intent && (aboutUs || !general)) {
+      const use = ids.length ? ids : getFavs().filter((id) => team(id));
+      if (!use.length) return { askTeam: true };
+      return { html: use.slice(0, 4).map((id) => intent.answer(id)).join("") };
+    }
+    if (general) return { html: general.answer() };
+    return { html: `<p>Det kan jag tyvärr inte svara på. 🤔 Prova att fråga om <b>matcher, lunch, omklädningsrum, tröjor, parkering, puckkastning</b> eller <b>kontakt</b> – eller tryck på en av frågorna nedan.</p>` };
+  }
+
+  state.chat = state.chat || [];
+  function quickQuestions() {
+    const favs = getFavs().filter((id) => team(id)), f = favs[0] && teamName(favs[0]);
+    return (f ? [`När spelar ${f} nästa gång?`, `Vilken tröja har ${f}?`, `När äter ${f} lunch?`, `Vilket omklädningsrum har ${f}?`]
+      : ["När spelar mitt lag nästa gång?"]).concat(["Vad händer just nu?", "Lunchtider", "Var parkerar jag?", "Var ligger hallen?", "När är puckkastningen?", "Kafeteria", "Ligger schemat efter?", "Kontakt"]);
+  }
+  function chatAsk(text) {
+    text = String(text || "").trim().slice(0, 200); if (!text) return;
+    const a = answerQuestion(text);
+    state.chat.push({ who: "me", text });
+    if (a.askTeam) state.chat.push({ who: "bot", ask: text, html: `<p>Vilket lag menar du? Tryck på laget – eller följ ditt lag med ★ så vet jag det nästa gång.</p>` });
+    else state.chat.push({ who: "bot", html: a.html });
+    state.chat = state.chat.slice(-30);
+    viewAsk(true);
+  }
+  function viewAsk(scroll) {
+    const teamsPick = (ask) => `<div class="q-chips">${clubList().flatMap(({ ids }) => ids).map((id) => `<button class="q-chip team" data-q="${esc(ask + " " + teamName(id))}">${avatar(id)}${esc(teamName(id))}</button>`).join("")}</div>`;
+    app.innerHTML = `<div class="stack ask">
+      <h2 class="section-title">Fråga cupen</h2>
+      <div class="card ask-card">
+        <div class="q-log" id="q-log">
+          <div class="q-msg bot"><p>Hej! 👋 Jag kan svara på frågor om cupen – matcher, tider, lunch, omklädningsrum, tröjor, parkering med mera. Skriv en fråga eller tryck på en av knapparna.</p></div>
+          ${state.chat.map((m, i) => m.who === "me" ? `<div class="q-msg me">${esc(m.text)}</div>` : `<div class="q-msg bot">${m.html}${m.ask && i === state.chat.length - 1 ? teamsPick(m.ask) : ""}</div>`).join("")}
+        </div>
+        <div class="q-chips q-quick">${quickQuestions().map((x) => `<button class="q-chip" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+        <form class="q-form" id="q-form" autocomplete="off"><input id="q-in" type="text" enterkeyhint="send" maxlength="200" placeholder="Skriv en fråga, t.ex. ”När spelar Knivsta?”" aria-label="Din fråga">
+          <button class="btn" type="submit">Fråga</button></form>
+        ${state.chat.length ? `<button class="linkbtn q-clear" id="q-clear">Rensa samtalet</button>` : ""}
+      </div>
+      <p class="muted q-foot">Svaren räknas fram ur appens schema och info. Vid frågor om något annat – kontakta ${esc(C.contact.name)}, ${esc(C.contact.phone)}.</p>
+    </div>`;
+    app.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => chatAsk(b.dataset.q)));
+    document.getElementById("q-form").addEventListener("submit", (e) => { e.preventDefault(); const i = document.getElementById("q-in"); const v = i.value; i.value = ""; chatAsk(v); });
+    const clr = document.getElementById("q-clear"); if (clr) clr.addEventListener("click", () => { state.chat = []; viewAsk(); });
+    if (scroll) { const msgs = app.querySelectorAll(".q-msg.me"); const last = msgs[msgs.length - 1]; if (last) last.scrollIntoView({ block: "start", behavior: "smooth" }); }
+  }
+  // Flytande knapp "Fråga" (visas inte på själva frågesidan, schemat, funktionärs- eller utskriftssidorna)
+  function askFab(view) {
+    let b = document.getElementById("ask-fab");
+    if (!b) { b = document.createElement("a"); b.id = "ask-fab"; b.className = "ask-fab no-print"; b.href = "#fraga"; b.setAttribute("aria-label", "Fråga cupen");
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9.5h6M9 12.5h4"/></svg><span>Fråga</span>`; document.body.appendChild(b); }
+    b.hidden = ["fraga", "schema", "funk", "affisch", "skylt-hyllan", "skylt-rum"].includes(view);
+  }
+
   // ---------- calendar export ----------
   function downloadICS(id) {
     const ymd = C.date.replace(/-/g, "");
@@ -1487,7 +1655,9 @@
     else if (view === "affisch") viewPoster();
     else if (view === "skylt-hyllan") viewSignShelf();
     else if (view === "skylt-rum") viewDoorSigns(arg);
+    else if (view === "fraga") viewAsk();
     else viewHome();
+    askFab(view);
   }
 
   let lastHash = null;
@@ -1508,10 +1678,10 @@
     const st = dayStatus();
     renderMsgbar();
     if (document.getElementById("timeline")) { applyLive(); return; }
-    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && location.hash !== "#funk") { lastMin = st.min; render(); }
+    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && location.hash !== "#funk" && location.hash !== "#fraga") { lastMin = st.min; render(); }
   }, 15000);
   // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); applyLive(); if (!document.getElementById("timeline") && location.hash !== "#funk") render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); applyLive(); if (!document.getElementById("timeline") && location.hash !== "#funk" && location.hash !== "#fraga") render(); } });
 
   // ---------- lägg till på hemskärmen ----------
   const INSTALL_KEY = "thhcup.installDismissed";
