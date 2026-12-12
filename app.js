@@ -1675,7 +1675,7 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTyra(); });
   // Alla länkar till #fraga öppnar Tyra i stället för att byta sida
   document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest('a[href="#fraga"]'); if (a) { e.preventDefault(); openTyra(); } });
-  // Flytande knapp "Tyra" (inte på schemat, funktionärs- eller utskriftssidorna, eller när rutan är öppen)
+  // Flytande knapp "Tyra" (inte på funktionärs- eller utskriftssidorna, eller när rutan är öppen)
   let fabView = "hem";
   function askFab(view) {
     if (view) fabView = view;
@@ -1683,7 +1683,7 @@
     if (!b) { b = document.createElement("a"); b.id = "ask-fab"; b.className = "ask-fab no-print"; b.href = "#fraga"; b.setAttribute("aria-label", "Fråga Tyra");
       b.innerHTML = `${SPARKLE}<span>Tyra</span>`; document.body.appendChild(b); }
     const open = document.getElementById("tyra") && !document.getElementById("tyra").hidden;
-    b.hidden = open || ["schema", "funk", "affisch", "skylt-hyllan", "skylt-rum"].includes(fabView);
+    b.hidden = open || ["funk", "affisch", "skylt-hyllan", "skylt-rum"].includes(fabView);
   }
 
   // ---------- calendar export ----------
