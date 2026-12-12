@@ -781,3 +781,18 @@ html.tyra-open, html.tyra-open body { overflow: hidden; }
 /* på schemat: Tyra ovanför "Till aktuell omgång" när den knappen syns */
 body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 72px); }
 @media (min-width: 860px) { body:has(.jump-now:not([hidden])) .ask-fab { bottom: 82px; } }
+
+/* omgång med matcher från flera grupper */
+.round.mix { border-top-color: var(--gold); }
+/* val av vy över isen */
+.rink-toggle { display: flex; justify-content: center; gap: 0; margin: 0 auto 10px; width: max-content; border: 1.5px solid var(--line); border-radius: 999px; padding: 3px; background: var(--soft); }
+.rink-toggle button { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.rink-toggle button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+/* publikvy: stor entré & kafeteria, liten hylla */
+.rink-map .entrance.big text { font-size: 84px; font-weight: 900; }
+.rink-map .entrance.big text.sub { font-size: 50px; font-weight: 700; fill: var(--gold-light); }
+.rink-map .entrance.big .ico { stroke-width: 1.6; }
+.rink-map .shelf.small rect { fill: #8a5a2b; opacity: .85; }
+.rink-map .shelf.small text { font-size: 50px; letter-spacing: 5px; }
+.cap-ent.big { flex-basis: 100%; justify-content: center; margin: 0 0 2px; color: var(--ink); font-size: 14.5px; text-align: center; }
+.cap-ent.big svg { flex: none; }

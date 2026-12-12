@@ -213,9 +213,11 @@
     </div>`;
   }
 
+  // Färgen överst på omgångskortet: gruppens färg om alla visade matcher är i samma grupp, annars neutral.
+  const roundGroupClass = (games) => { const g = [...new Set(games.map((x) => x[1]))]; return g.length === 1 ? g[0] : "mix"; };
   function roundCard(r, extra = "") {
     const len = r.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
-    return `<div class="card round ${r.games[0][1]}">
+    return `<div class="card round ${roundGroupClass(r.games)}">
       <div class="round-head"><span>Omgång ${r.no} · ${len}</span>${extra}</div>
       <div class="games">${r.games.map((g) => gameCard({ round: r, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div>
     </div>`;
@@ -240,7 +242,79 @@
       ${compact ? "" : `<div class="muted">Puckkastningen pågår ${puckEvent.start}–${puckEvent.end}.</div>`}</div></div>`;
   }
 
+  // Vy över isen: "publik" = som man ser hallen när man kommer in (entré & kafeteria närmast), "ledare" = från båset.
+  const RINK_KEY = "thhcup.rinkView";
+  const rinkView = () => { try { return localStorage.getItem(RINK_KEY) === "ledare" ? "ledare" : "publik"; } catch (e) { return "publik"; } };
   function rinkMap() {
+    const v = rinkView();
+    const toggle = `<div class="rink-toggle no-print" role="group" aria-label="Välj vy">
+      <button data-rink="publik" aria-pressed="${v === "publik"}">👀 Publikvy</button><button data-rink="ledare" aria-pressed="${v === "ledare"}">🏒 Ledarvy</button></div>`;
+    return (v === "publik" ? rinkMapPublic() : rinkMapLeader()).replace(/(<figure class="rink-map card[^"]*">)/, `$1${toggle}`);
+  }
+  function bindRink() {
+    app.querySelectorAll("[data-rink]").forEach((b) => b.addEventListener("click", () => {
+      try { localStorage.setItem(RINK_KEY, b.dataset.rink); } catch (e) {}
+      const fig = app.querySelector(".rink-map"); if (!fig) return;
+      const t = document.createElement("div"); t.innerHTML = rinkMap(); fig.replaceWith(t.firstElementChild); bindRink();
+    }));
+  }
+  // Publikvy: hallen som man ser den när man kliver in – entré & kafeteria närmast (nere), båsen på bortre långsidan.
+  function rinkMapPublic() {
+    const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
+      <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
+    const T = 160, B = 1180; // isens över- och underkant
+    return `<figure class="rink-map card public">
+      <svg viewBox="-20 0 2300 1560" role="img" aria-label="Karta över hallen sedd från entrén: Entré och kafeteria närmast nere till vänster, där du kommer in. Plan 2 i vänstra änden och Plan 1 i högra änden. Mittzonen är vilozon. Spelarbås och speaker på bortre långsidan. Hyllan (ledarfika, endast ledare) på högra kortsidan.">
+        <defs><pattern id="hatch2" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip2"><rect x="100" y="${T}" width="2000" height="1020" rx="260"/></clipPath></defs>
+        <g class="benches">
+          <rect x="590" y="22" width="370" height="104" rx="16" class="bench"/><text x="775" y="92">BÅS</text>
+          <rect x="1240" y="22" width="370" height="104" rx="16" class="bench"/><text x="1425" y="92">BÅS</text>
+          <rect x="975" y="14" width="250" height="118" rx="16" class="speaker"/><text x="1100" y="88" class="spk">SPEAKER</text>
+        </g>
+        <g class="shelf small">
+          <rect x="2128" y="420" width="120" height="580" rx="24"/>
+          <text transform="translate(2204 710) rotate(90)">HYLLAN</text>
+        </g>
+        <g clip-path="url(#rinkclip2)">
+          <rect x="100" y="${T}" width="2000" height="1020" fill="#fff"/>
+          <rect x="806" y="${T}" width="588" height="1020" fill="url(#hatch2)"/>
+          <rect x="100" y="${T}" width="706" height="1020" class="half p2"/>
+          <rect x="1394" y="${T}" width="706" height="1020" class="half p1"/>
+          <line x1="265" y1="${T}" x2="265" y2="${B}" class="rl thin"/><line x1="1935" y1="${T}" x2="1935" y2="${B}" class="rl thin"/>
+          <path d="M265 605 a65 65 0 0 1 0 130" class="crease"/><path d="M1935 605 a65 65 0 0 0 0 130" class="crease"/>
+          <rect x="820" y="${T}" width="18" height="1020" class="blue"/><rect x="1362" y="${T}" width="18" height="1020" class="blue"/>
+          <rect x="1088" y="${T}" width="24" height="1020" class="red"/>
+          ${circle(465, 425)}${circle(465, 915)}${circle(1735, 425)}${circle(1735, 915)}
+          <circle cx="905" cy="425" r="14" class="rd"/><circle cx="905" cy="915" r="14" class="rd"/>
+          <circle cx="1295" cy="425" r="14" class="rd"/><circle cx="1295" cy="915" r="14" class="rd"/>
+          <circle cx="1100" cy="670" r="165" fill="#fff" class="rl"/>
+          <image href="assets/logo.png" x="985" y="566" width="230" height="208"/>
+          <rect x="790" y="${T}" width="16" height="1020" class="divider"/><rect x="1394" y="${T}" width="16" height="1020" class="divider"/>
+          <g class="rest-label"><rect x="880" y="1029" width="440" height="96" rx="48"/><text x="1100" y="1096">VILOZON</text></g>
+          <g class="plan-label p2"><rect x="350" y="595" width="360" height="150" rx="75"/><text x="530" y="700">PLAN 2</text></g>
+          <g class="plan-label p1"><rect x="1490" y="595" width="360" height="150" rx="75"/><text x="1670" y="700">PLAN 1</text></g>
+        </g>
+        <rect x="100" y="${T}" width="2000" height="1020" rx="260" class="boards"/>
+        <g class="entrance big">
+          <path d="M210 1236 L150 1196" class="arrow"/>
+          <rect x="100" y="1236" width="1240" height="300" rx="40"/>
+          <g transform="translate(150 1290) scale(5)" class="ico">${ICON.door.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <g transform="translate(290 1290) scale(5)" class="ico">${ICON.cup.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <text x="440" y="1372">Entré &amp; kafeteria</text>
+          <text x="440" y="1460" class="sub">Mat, dryck &amp; fika</text>
+        </g>
+      </svg>
+      <figcaption>
+        <span class="cap-ent big">${ICON.door}<span><b>Entré &amp; kafeteria</b> nere till vänster – där du kommer in</span></span>
+        <span class="cap"><span class="plan p2">Plan 2</span> vänstra änden</span>
+        <span class="cap"><span class="plan p1">Plan 1</span> högra änden</span>
+        <span class="cap"><span class="rest-chip">Vilozon</span> mitten – avbytare, ledare &amp; ispersonal</span>
+        <span class="cap"><span class="bench-chip">Bås</span> bortre långsidan, speaker i mitten</span>
+        <span class="cap"><span class="shelf-chip">Hyllan</span> högra kortsidan – endast ledare</span>
+      </figcaption>
+    </figure>`;
+  }
+  function rinkMapLeader() {
     // Rinken sedd uppifrån. Plan 1 = vänstra änden, Plan 2 = högra änden (fram till sargen strax innanför blå linjen).
     // Mittzonen är vilozon för avbytare, ledare och ispersonal.
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
@@ -547,7 +621,7 @@
         shown++;
         const len = e.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
         html += `<div class="slot round-slot" id="r${e.no}" ${attrs(e)}><div class="slot-time">${origTime(e)}<b>${e.start}</b><small>${e.end}</small></div>
-          <div class="card round ${e.games[0][1]}"><div class="round-head"><span>Omgång ${e.no} · ${len}</span><span class="pill"></span></div>
+          <div class="card round ${roundGroupClass(games)}"><div class="round-head"><span>Omgång ${e.no} · ${len}</span><span class="pill"></span></div>
           <div class="games">${games.map((g) => gameCard({ round: e, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div></div></div>`;
       } else if (e.type === "resurface") {
         if (f !== "all") continue;
@@ -574,6 +648,7 @@
       <p class="no-print" style="text-align:center"><button class="btn ghost" onclick="window.print()">${ICON.print} Skriv ut</button></p>`;
 
     app.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => { state.filter = b.dataset.filter; viewSchedule(); }));
+    bindRink();
     document.getElementById("jump-now").addEventListener("click", () => scrollToCurrent(true));
 
     applyLive();
