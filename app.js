@@ -471,7 +471,7 @@
         <h2 class="section-title">${favs.length || state.editFavs ? "Mina lag" : "Följ ditt lag"}${favs.length && !state.editFavs ? `<small><button class="linkbtn" id="fav-edit">Ändra</button></small>` : ""}</h2>
         ${favBlock}
       </section>
-      <a class="card cta ask-cta" href="#fraga" style="text-decoration:none"><div><h3>💬 Fråga cupen</h3><p class="muted" style="margin:4px 0 0">När spelar ni? Var är lunchen? Vilket rum? Fråga – svaret kommer direkt.</p></div><span class="btn">Fråga</span></a>
+      <a class="card cta ask-cta" href="#fraga" style="text-decoration:none"><div><h3 class="ask-h">${SPARKLE} Fråga cupen</h3><p class="muted" style="margin:4px 0 0">När spelar ni? Var är lunchen? Vilket rum? Fråga – svaret kommer direkt.</p></div><span class="btn">Fråga</span></a>
       <section class="stats">
         <div class="card stat"><b>${Object.keys(C.teams).length}</b><span>lag</span></div>
         <div class="card stat"><b>${allGames.length}</b><span>matcher</span></div>
@@ -1572,7 +1572,7 @@
   function viewAsk(scroll) {
     const teamsPick = (ask) => `<div class="q-chips">${clubList().flatMap(({ ids }) => ids).map((id) => `<button class="q-chip team" data-q="${esc(ask + " " + teamName(id))}">${avatar(id)}${esc(teamName(id))}</button>`).join("")}</div>`;
     app.innerHTML = `<div class="stack ask">
-      <h2 class="section-title">Fråga cupen</h2>
+      <h2 class="section-title ask-title">${SPARKLE} Fråga cupen</h2>
       <div class="card ask-card">
         <div class="q-log" id="q-log">
           <div class="q-msg bot"><p>Hej! 👋 Jag kan svara på frågor om cupen – matcher, tider, lunch, omklädningsrum, tröjor, parkering med mera. Skriv en fråga eller tryck på en av knapparna.</p></div>
@@ -1590,11 +1590,13 @@
     const clr = document.getElementById("q-clear"); if (clr) clr.addEventListener("click", () => { state.chat = []; viewAsk(); });
     if (scroll) { const msgs = app.querySelectorAll(".q-msg.me"); const last = msgs[msgs.length - 1]; if (last) last.scrollIntoView({ block: "start", behavior: "smooth" }); }
   }
+  // "Gnistor" – den ikon som brukar användas för AI-assistenter/agenter
+  const SPARKLE = `<svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18 13.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z"/><path d="M18.5 2.5c.2 1.2.8 1.8 2 2-1.2.2-1.8.8-2 2-.2-1.2-.8-1.8-2-2 1.2-.2 1.8-.8 2-2z"/></svg>`;
   // Flytande knapp "Fråga" (visas inte på själva frågesidan, schemat, funktionärs- eller utskriftssidorna)
   function askFab(view) {
     let b = document.getElementById("ask-fab");
     if (!b) { b = document.createElement("a"); b.id = "ask-fab"; b.className = "ask-fab no-print"; b.href = "#fraga"; b.setAttribute("aria-label", "Fråga cupen");
-      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 9.5h6M9 12.5h4"/></svg><span>Fråga</span>`; document.body.appendChild(b); }
+      b.innerHTML = `${SPARKLE}<span>Fråga</span>`; document.body.appendChild(b); }
     b.hidden = ["fraga", "schema", "funk", "affisch", "skylt-hyllan", "skylt-rum"].includes(view);
   }
 

@@ -719,3 +719,9 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .q-clear { align-self: flex-start; font-size: 13.5px; }
 .q-foot { font-size: 13px; text-align: center; margin: 0; }
 @media print { .ask-fab { display: none !important; } }
+.sparkle { fill: currentColor; stroke: none; }
+.ask-fab svg.sparkle { width: 20px; height: 20px; fill: #fff; stroke: none; }
+.ask-h { display: flex; align-items: center; gap: 8px; }
+.ask-h .sparkle, .ask-title .sparkle { width: 24px; height: 24px; fill: var(--gold); flex: none; }
+h2.section-title.ask-title { padding-left: 0; justify-content: flex-start; align-items: center; gap: 8px; }
+h2.section-title.ask-title::after { display: none; }
