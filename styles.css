@@ -695,7 +695,6 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .ask-fab svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .ask-fab[hidden] { display: none; }
 @media (min-width: 860px) { .ask-fab { bottom: 24px; right: 24px; } }
-.ask-card { display: flex; flex-direction: column; gap: 12px; }
 .q-log { display: flex; flex-direction: column; gap: 10px; }
 .q-msg { max-width: 92%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; }
 .q-msg p { margin: 0 0 6px; } .q-msg p:last-child { margin-bottom: 0; }
@@ -722,6 +721,38 @@ a.msg.delay { text-decoration: none; background: #fff6df; border-color: #f0c869;
 .sparkle { fill: currentColor; stroke: none; }
 .ask-fab svg.sparkle { width: 20px; height: 20px; fill: #fff; stroke: none; }
 .ask-h { display: flex; align-items: center; gap: 8px; }
-.ask-h .sparkle, .ask-title .sparkle { width: 24px; height: 24px; fill: var(--gold); flex: none; }
-h2.section-title.ask-title { padding-left: 0; justify-content: flex-start; align-items: center; gap: 8px; }
-h2.section-title.ask-title::after { display: none; }
+.ask-h .sparkle { width: 24px; height: 24px; fill: var(--gold); flex: none; }
+
+/* ---------- Tyra (chattruta ovanpå appen) ---------- */
+.tyra { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.tyra[hidden] { display: none; }
+.tyra-backdrop { position: absolute; inset: 0; background: rgba(15, 16, 20, .45); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); opacity: 0; transition: opacity .18s ease; }
+.tyra-panel {
+  position: relative; display: flex; flex-direction: column; width: 100%; max-width: 560px;
+  height: min(86dvh, 760px); background: var(--card); color: var(--ink);
+  border-radius: 22px 22px 0 0; box-shadow: 0 -12px 40px rgba(0,0,0,.3);
+  transform: translateY(40px); opacity: 0; transition: transform .2s ease, opacity .18s ease;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tyra.show .tyra-backdrop { opacity: 1; }
+.tyra.show .tyra-panel { transform: none; opacity: 1; }
+@media (min-width: 700px) {
+  .tyra { align-items: center; }
+  .tyra-panel { border-radius: 22px; height: min(80vh, 720px); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+}
+.tyra-head { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--line); }
+.tyra-head b { display: block; font-size: 18px; }
+.tyra-head small { color: var(--muted); font-size: 13px; }
+.tyra-head > div { flex: 1; min-width: 0; }
+.tyra-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: linear-gradient(135deg, var(--red), var(--red-dark)); box-shadow: 0 0 0 2px var(--gold-light); }
+.tyra-av .sparkle { width: 22px; height: 22px; fill: #fff; }
+.tyra-x { border: 0; background: var(--soft); color: var(--ink); width: 36px; height: 36px; border-radius: 50%; font-size: 24px; line-height: 1; cursor: pointer; flex: none; }
+.tyra-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 12px; -webkit-overflow-scrolling: touch; }
+.tyra-form { padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+.tyra-form .btn { padding: 0 14px; }
+.tyra-form .btn .sparkle { width: 20px; height: 20px; fill: #fff; }
+html.tyra-open, html.tyra-open body { overflow: hidden; }
+.tyra .q-quick { flex-wrap: nowrap; overflow-x: auto; margin: 0; padding: 10px 12px 2px; border-top: 1px solid var(--line); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tyra .q-quick::-webkit-scrollbar { display: none; }
+.tyra .q-quick .q-chip { white-space: nowrap; flex: none; }
+.tyra .tyra-form { border-top: 0; }

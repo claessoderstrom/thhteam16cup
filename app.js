@@ -471,7 +471,7 @@
         <h2 class="section-title">${favs.length || state.editFavs ? "Mina lag" : "Följ ditt lag"}${favs.length && !state.editFavs ? `<small><button class="linkbtn" id="fav-edit">Ändra</button></small>` : ""}</h2>
         ${favBlock}
       </section>
-      <a class="card cta ask-cta" href="#fraga" style="text-decoration:none"><div><h3 class="ask-h">${SPARKLE} Fråga cupen</h3><p class="muted" style="margin:4px 0 0">När spelar ni? Var är lunchen? Vilket rum? Fråga – svaret kommer direkt.</p></div><span class="btn">Fråga</span></a>
+      <a class="card cta ask-cta" href="#fraga" style="text-decoration:none"><div><h3 class="ask-h">${SPARKLE} Fråga Tyra</h3><p class="muted" style="margin:4px 0 0">När spelar ni? Var är lunchen? Vilket rum? Tyra svarar direkt på frågor om cupen.</p></div><span class="btn">Fråga Tyra</span></a>
       <section class="stats">
         <div class="card stat"><b>${Object.keys(C.teams).length}</b><span>lag</span></div>
         <div class="card stat"><b>${allGames.length}</b><span>matcher</span></div>
@@ -1567,37 +1567,71 @@
     if (a.askTeam) state.chat.push({ who: "bot", ask: text, html: `<p>Vilket lag menar du? Tryck på laget – eller följ ditt lag med ★ så vet jag det nästa gång.</p>` });
     else state.chat.push({ who: "bot", html: a.html });
     state.chat = state.chat.slice(-30);
-    viewAsk(true);
-  }
-  function viewAsk(scroll) {
-    const teamsPick = (ask) => `<div class="q-chips">${clubList().flatMap(({ ids }) => ids).map((id) => `<button class="q-chip team" data-q="${esc(ask + " " + teamName(id))}">${avatar(id)}${esc(teamName(id))}</button>`).join("")}</div>`;
-    app.innerHTML = `<div class="stack ask">
-      <h2 class="section-title ask-title">${SPARKLE} Fråga cupen</h2>
-      <div class="card ask-card">
-        <div class="q-log" id="q-log">
-          <div class="q-msg bot"><p>Hej! 👋 Jag kan svara på frågor om cupen – matcher, tider, lunch, omklädningsrum, tröjor, parkering med mera. Skriv en fråga eller tryck på en av knapparna.</p></div>
-          ${state.chat.map((m, i) => m.who === "me" ? `<div class="q-msg me">${esc(m.text)}</div>` : `<div class="q-msg bot">${m.html}${m.ask && i === state.chat.length - 1 ? teamsPick(m.ask) : ""}</div>`).join("")}
-        </div>
-        <div class="q-chips q-quick">${quickQuestions().map((x) => `<button class="q-chip" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div>
-        <form class="q-form" id="q-form" autocomplete="off"><input id="q-in" type="text" enterkeyhint="send" maxlength="200" placeholder="Skriv en fråga, t.ex. ”När spelar Knivsta?”" aria-label="Din fråga">
-          <button class="btn" type="submit">Fråga</button></form>
-        ${state.chat.length ? `<button class="linkbtn q-clear" id="q-clear">Rensa samtalet</button>` : ""}
-      </div>
-      <p class="muted q-foot">Svaren räknas fram ur appens schema och info. Vid frågor om något annat – kontakta ${esc(C.contact.name)}, ${esc(C.contact.phone)}.</p>
-    </div>`;
-    app.querySelectorAll("[data-q]").forEach((b) => b.addEventListener("click", () => chatAsk(b.dataset.q)));
-    document.getElementById("q-form").addEventListener("submit", (e) => { e.preventDefault(); const i = document.getElementById("q-in"); const v = i.value; i.value = ""; chatAsk(v); });
-    const clr = document.getElementById("q-clear"); if (clr) clr.addEventListener("click", () => { state.chat = []; viewAsk(); });
-    if (scroll) { const msgs = app.querySelectorAll(".q-msg.me"); const last = msgs[msgs.length - 1]; if (last) last.scrollIntoView({ block: "start", behavior: "smooth" }); }
+    renderTyra(true);
   }
   // "Gnistor" – den ikon som brukar användas för AI-assistenter/agenter
   const SPARKLE = `<svg class="sparkle" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18 13.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z"/><path d="M18.5 2.5c.2 1.2.8 1.8 2 2-1.2.2-1.8.8-2 2-.2-1.2-.8-1.8-2-2 1.2-.2 1.8-.8 2-2z"/></svg>`;
-  // Flytande knapp "Fråga" (visas inte på själva frågesidan, schemat, funktionärs- eller utskriftssidorna)
+  // Tyra – chattruta ovanpå appen (appen syns tonad i bakgrunden)
+  function tyraEl() {
+    let o = document.getElementById("tyra");
+    if (o) return o;
+    o = document.createElement("div"); o.id = "tyra"; o.className = "tyra no-print"; o.hidden = true;
+    o.innerHTML = `<div class="tyra-backdrop" data-close></div>
+      <section class="tyra-panel" role="dialog" aria-modal="true" aria-labelledby="tyra-name">
+        <header class="tyra-head"><span class="tyra-av">${SPARKLE}</span><div><b id="tyra-name">Tyra</b><small>Svarar på frågor om cupen</small></div>
+          <button class="tyra-x" data-close aria-label="Stäng">×</button></header>
+        <div class="tyra-body" id="tyra-body"></div>
+        <div class="q-chips q-quick" id="tyra-quick" aria-label="Vanliga frågor"></div>
+        <form class="q-form tyra-form" id="q-form" autocomplete="off"><input id="q-in" type="text" enterkeyhint="send" maxlength="200" placeholder="Fråga Tyra, t.ex. ”När spelar Knivsta?”" aria-label="Din fråga till Tyra">
+          <button class="btn" type="submit" aria-label="Skicka">${SPARKLE}</button></form>
+      </section>`;
+    document.body.appendChild(o);
+    o.querySelectorAll("[data-close]").forEach((x) => x.addEventListener("click", closeTyra));
+    o.querySelector("#q-form").addEventListener("submit", (e) => { e.preventDefault(); const i = o.querySelector("#q-in"); const v = i.value; i.value = ""; chatAsk(v); });
+    return o;
+  }
+  function renderTyra(scroll) {
+    const o = tyraEl(), body = o.querySelector("#tyra-body");
+    const teamsPick = (ask) => `<div class="q-chips">${clubList().flatMap(({ ids }) => ids).map((id) => `<button class="q-chip team" data-q="${esc(ask + " " + teamName(id))}">${avatar(id)}${esc(teamName(id))}</button>`).join("")}</div>`;
+    body.innerHTML = `<div class="q-log">
+        <div class="q-msg bot"><p>Hej! Jag är Tyra 👋 Fråga mig om cupen – matcher, tider, lunch, omklädningsrum, tröjor, parkering med mera. Skriv en fråga eller tryck på en knapp.</p></div>
+        ${state.chat.map((m, i) => m.who === "me" ? `<div class="q-msg me">${esc(m.text)}</div>` : `<div class="q-msg bot">${m.html}${m.ask && i === state.chat.length - 1 ? teamsPick(m.ask) : ""}</div>`).join("")}
+      </div>
+      ${state.chat.length ? `<button class="linkbtn q-clear" id="q-clear">Rensa samtalet</button>` : ""}
+      <p class="muted q-foot">Tyra svarar utifrån appens schema och info. Vid andra frågor – kontakta ${esc(C.contact.name)}, ${esc(C.contact.phone)}.</p>`;
+    o.querySelector("#tyra-quick").innerHTML = quickQuestions().map((x) => `<button class="q-chip" data-q="${esc(x)}">${esc(x)}</button>`).join("");
+    o.querySelectorAll("#tyra-quick [data-q]").forEach((x) => x.addEventListener("click", () => chatAsk(x.dataset.q)));
+    body.querySelectorAll("[data-q]").forEach((x) => x.addEventListener("click", () => chatAsk(x.dataset.q)));
+    const clr = body.querySelector("#q-clear"); if (clr) clr.addEventListener("click", () => { state.chat = []; renderTyra(); });
+    // Länkar i svaren (t.ex. till ett lag) stänger rutan så att man ser sidan
+    body.querySelectorAll('a[href^="#"]').forEach((x) => x.addEventListener("click", () => closeTyra(true)));
+    if (scroll) { const me = body.querySelectorAll(".q-msg.me"), last = me[me.length - 1]; if (last) body.scrollTop += last.getBoundingClientRect().top - body.getBoundingClientRect().top - 10; }
+  }
+  function openTyra() {
+    const o = tyraEl(); renderTyra(); o.hidden = false; document.documentElement.classList.add("tyra-open");
+    requestAnimationFrame(() => o.classList.add("show"));
+    const body = o.querySelector("#tyra-body"); body.scrollTop = body.scrollHeight;
+    if (window.matchMedia("(hover: hover)").matches) o.querySelector("#q-in").focus();
+    askFab();
+  }
+  function closeTyra(keepHash) {
+    const o = document.getElementById("tyra"); if (!o || o.hidden) return;
+    o.classList.remove("show"); document.documentElement.classList.remove("tyra-open");
+    setTimeout(() => { o.hidden = true; askFab(); }, 180);
+    if (keepHash !== true && location.hash === "#fraga") history.replaceState(null, "", "#hem");
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTyra(); });
+  // Alla länkar till #fraga öppnar Tyra i stället för att byta sida
+  document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest('a[href="#fraga"]'); if (a) { e.preventDefault(); openTyra(); } });
+  // Flytande knapp "Fråga Tyra" (inte på schemat, funktionärs- eller utskriftssidorna, eller när rutan är öppen)
+  let fabView = "hem";
   function askFab(view) {
+    if (view) fabView = view;
     let b = document.getElementById("ask-fab");
-    if (!b) { b = document.createElement("a"); b.id = "ask-fab"; b.className = "ask-fab no-print"; b.href = "#fraga"; b.setAttribute("aria-label", "Fråga cupen");
-      b.innerHTML = `${SPARKLE}<span>Fråga</span>`; document.body.appendChild(b); }
-    b.hidden = ["fraga", "schema", "funk", "affisch", "skylt-hyllan", "skylt-rum"].includes(view);
+    if (!b) { b = document.createElement("a"); b.id = "ask-fab"; b.className = "ask-fab no-print"; b.href = "#fraga"; b.setAttribute("aria-label", "Fråga Tyra");
+      b.innerHTML = `${SPARKLE}<span>Fråga Tyra</span>`; document.body.appendChild(b); }
+    const open = document.getElementById("tyra") && !document.getElementById("tyra").hidden;
+    b.hidden = open || ["schema", "funk", "affisch", "skylt-hyllan", "skylt-rum"].includes(fabView);
   }
 
   // ---------- calendar export ----------
@@ -1657,9 +1691,9 @@
     else if (view === "affisch") viewPoster();
     else if (view === "skylt-hyllan") viewSignShelf();
     else if (view === "skylt-rum") viewDoorSigns(arg);
-    else if (view === "fraga") viewAsk();
     else viewHome();
     askFab(view);
+    if (view === "fraga") openTyra();
   }
 
   let lastHash = null;
@@ -1680,10 +1714,10 @@
     const st = dayStatus();
     renderMsgbar();
     if (document.getElementById("timeline")) { applyLive(); return; }
-    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && location.hash !== "#funk" && location.hash !== "#fraga") { lastMin = st.min; render(); }
+    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && location.hash !== "#funk") { lastMin = st.min; render(); }
   }, 15000);
   // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); applyLive(); if (!document.getElementById("timeline") && location.hash !== "#funk" && location.hash !== "#fraga") render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); applyLive(); if (!document.getElementById("timeline") && location.hash !== "#funk") render(); } });
 
   // ---------- lägg till på hemskärmen ----------
   const INSTALL_KEY = "thhcup.installDismissed";
