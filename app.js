@@ -128,6 +128,7 @@
     shield: `<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/></svg>`,
     skate: `<svg viewBox="0 0 24 24"><path d="M5 4h5v6l7 2c2 .6 3 1.6 3 3v1H5zM3 20h17a2 2 0 0 0 2-2M8 16v4M15 16v4"/></svg>`,
     cup: `<svg viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/></svg>`,
+    heart: `<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.4C1.7 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.5 3.4 4.4 6.6C19.5 15.4 12 20 12 20z"/></svg>`,
     drop: `<svg viewBox="0 0 24 24"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>`,
     print: `<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></svg>`,
   };
@@ -1526,6 +1527,10 @@
         <p class="note">${ICON.pin}<span>${esc(C.leaderFika.where)}</span></p>
         <div class="funk-warn" style="margin-top:10px">${ICON.target}<span>${esc(C.leaderFika.rule)}</span></div>
       </section>` : ""}
+      ${C.buddy ? `<section class="card info-card buddy-card"><h3>${ICON.heart} ${esc(C.buddy.title)}</h3>
+        <p class="buddy-sub">${esc(C.buddy.subtitle)}</p>
+        <p style="margin:0">${esc(C.buddy.text)}</p>
+      </section>` : ""}
       ${C.water ? `<section class="card info-card"><h3>${ICON.drop} Fylla på vattenflaskor</h3>
         <p style="margin:0 0 10px"><b>${esc(C.water.text)}</b></p>
         <p class="note">${ICON.pin}<span>${esc(C.water.where)}</span></p>
@@ -1651,6 +1656,8 @@
     { words: ["regler", "regel", "speltid", "hur lange", "period", "perioder", "minuter", "spolning", "spolas", "rullande"], answer: () => {
       const rs = C.schedule.filter((e) => e.type === "resurface").map((e) => `${e.start}–${e.end}`);
       return `<ul class="q-list">${C.rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>${rs.length ? `<p class="q-note">Spolning: ${rs.join(", ")}</p>` : ""}`; } },
+    { words: ["kompis", "kompisen", "lagets kompis", "kompisar", "utse", "utses", "utmarkelse", "basta kompis", "snallast", "schyst", "schysst"], answer: () =>
+      `<p>💛 <b>${esc(C.buddy.title)} – ${esc(C.buddy.subtitle)}</b></p><p>${esc(C.buddy.text)}</p>` },
     { words: ["vatten", "vattnet", "vattenflaska", "vattenflaskor", "vattenflaskan", "flaska", "flaskor", "flaskan", "fylla pa", "fyller pa", "pafyllning", "kran", "sliprum", "sliprummet", "torstig"], answer: () =>
       `<p>💧 <b>${esc(C.water.text)}</b></p><p>${esc(C.water.where)}</p>` },
     { words: ["slipa", "slipning", "skridsko", "skridskor", "skridskorna", "materialare", "slip"], answer: () =>

@@ -803,3 +803,6 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 .water-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 /* Roterade etiketter centreras på sin punkt oavsett typsnitt (iOS/Android/dator) */
 .rink-map .shelf text, .rink-map .water text { dominant-baseline: central; }
+.buddy-card { border-left: 4px solid var(--gold); }
+.buddy-card h3 svg { color: var(--gold); }
+.buddy-sub { margin: -4px 0 8px; font-style: italic; font-weight: 700; color: var(--gold); }

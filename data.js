@@ -47,6 +47,12 @@ window.CUP = {
     where: "Uppe vid vårt förråd på hyllan: gå förbi omklädningsrummen, uppför trappan och fortsätt sedan upp till höger.",
     rule: "Hyllan är enbart för ledare – inga barn får gå upp i trappan. Det sitter en skylt vid trappan.",
   },
+  // Lagets kompis – visas under Info och i Tyra
+  buddy: {
+    title: "Lagets kompis",
+    subtitle: "Både på och utanför isen",
+    text: "Ledarna i varje lag utser under dagen en spelare som blir Lagets kompis – någon som har varit en extra bra kompis både på och utanför isen.",
+  },
   // Vattenpåfyllning – visas under Info, på rinkkartan och i Tyra
   water: {
     text: "Vattenflaskorna fyller ni på i sliprummet.",
