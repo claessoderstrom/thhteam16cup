@@ -47,6 +47,11 @@ window.CUP = {
     where: "Uppe vid vårt förråd på hyllan: gå förbi omklädningsrummen, uppför trappan och fortsätt sedan upp till höger.",
     rule: "Hyllan är enbart för ledare – inga barn får gå upp i trappan. Det sitter en skylt vid trappan.",
   },
+  // Vattenpåfyllning – visas under Info, på rinkkartan och i Tyra
+  water: {
+    text: "Vattenflaskorna fyller ni på i sliprummet.",
+    where: "Sliprummet ligger mitt på kortsidan precis under matchklockan – kortsidan mittemot Hyllan.",
+  },
   // Skridskoslipning – visas under Info med ring-knappar
   sharpening: {
     text: "Vi rekommenderar att alla spelare slipar skridskorna före cupen så att det är klart.",
