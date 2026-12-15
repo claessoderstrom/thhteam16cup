@@ -279,7 +279,7 @@
         </g>
         <g class="shelf small">
           <rect x="2128" y="420" width="120" height="580" rx="24"/>
-          <text transform="translate(2204 710) rotate(90)">HYLLAN</text>
+          <text transform="translate(2171 710) rotate(90)">HYLLAN</text>
         </g>
         <g clip-path="url(#rinkclip2)">
           <rect x="100" y="${T}" width="2000" height="1020" fill="#fff"/>
@@ -332,13 +332,13 @@
         <g class="shelf">
           <rect x="-180" y="200" width="200" height="1020" rx="28"/>
           <g transform="translate(-122 268) scale(3.6)" class="ico">${ICON.cup.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text transform="translate(-58 680) rotate(-90)">HYLLAN</text>
-          <text transform="translate(-58 1040) rotate(-90)" class="sm">LEDARE</text>
+          <text transform="translate(-54 680) rotate(-90)">HYLLAN</text>
+          <text transform="translate(-65 1040) rotate(-90)" class="sm">LEDARE</text>
         </g>
         <g class="water">
           <rect x="2116" y="445" width="98" height="540" rx="24"/>
           <g transform="translate(2135 463) scale(2.5)" class="ico">${ICON.drop.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text transform="translate(2180 740) rotate(90)">VATTENFLASKOR</text>
+          <text transform="translate(2150 740) rotate(90)">VATTENFLASKOR</text>
         </g>
         <g class="entrance">
           <path d="M1990 150 L2060 200" class="arrow"/>
