@@ -801,3 +801,5 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 .rink-map .water .ico { stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .water-chip { display: inline-flex; align-items: center; gap: 3px; background: #1f6fd1; color: #fff; font-weight: 800; font-size: 12px; padding: 2px 8px 2px 6px; border-radius: 999px; }
 .water-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Roterade etiketter centreras på sin punkt oavsett typsnitt (iOS/Android/dator) */
+.rink-map .shelf text, .rink-map .water text { dominant-baseline: central; }

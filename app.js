@@ -275,11 +275,11 @@
         <g class="water">
           <rect x="-14" y="400" width="98" height="540" rx="24"/>
           <g transform="translate(5 418) scale(2.5)" class="ico">${ICON.drop.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text transform="translate(50 720) rotate(-90)">VATTENFLASKOR</text>
+          <text transform="translate(35 709) rotate(-90)">VATTENFLASKOR</text>
         </g>
         <g class="shelf small">
           <rect x="2128" y="420" width="120" height="580" rx="24"/>
-          <text transform="translate(2171 710) rotate(90)">HYLLAN</text>
+          <text transform="translate(2188 710) rotate(90)">HYLLAN</text>
         </g>
         <g clip-path="url(#rinkclip2)">
           <rect x="100" y="${T}" width="2000" height="1020" fill="#fff"/>
@@ -327,18 +327,18 @@
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     return `<figure class="rink-map card">
-      <svg viewBox="-200 0 2420 1370" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och kafeteria uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan.">
+      <svg viewBox="-200 0 2440 1370" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och kafeteria uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan.">
         <defs><pattern id="hatch" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="shelf">
           <rect x="-180" y="200" width="200" height="1020" rx="28"/>
           <g transform="translate(-122 268) scale(3.6)" class="ico">${ICON.cup.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text transform="translate(-54 680) rotate(-90)">HYLLAN</text>
-          <text transform="translate(-65 1040) rotate(-90)" class="sm">LEDARE</text>
+          <text transform="translate(-80 680) rotate(-90)">HYLLAN</text>
+          <text transform="translate(-80 1040) rotate(-90)" class="sm">LEDARE</text>
         </g>
         <g class="water">
           <rect x="2116" y="445" width="98" height="540" rx="24"/>
           <g transform="translate(2135 463) scale(2.5)" class="ico">${ICON.drop.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text transform="translate(2150 740) rotate(90)">VATTENFLASKOR</text>
+          <text transform="translate(2165 754) rotate(90)">VATTENFLASKOR</text>
         </g>
         <g class="entrance">
           <path d="M1990 150 L2060 200" class="arrow"/>
