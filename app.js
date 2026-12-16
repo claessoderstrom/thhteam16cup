@@ -128,6 +128,7 @@
     shield: `<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/></svg>`,
     skate: `<svg viewBox="0 0 24 24"><path d="M5 4h5v6l7 2c2 .6 3 1.6 3 3v1H5zM3 20h17a2 2 0 0 0 2-2M8 16v4M15 16v4"/></svg>`,
     cup: `<svg viewBox="0 0 24 24"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3"/></svg>`,
+    wc: `<svg viewBox="0 0 24 24"><circle cx="7" cy="5" r="2"/><circle cx="17" cy="5" r="2"/><path d="M5 9h4l1 6H8v6M6 15v6M15 9h4l2 7h-3v5M16 16v5M12 3v18"/></svg>`,
     trophy: `<svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 14v4M8.5 20h7M10 18h4"/></svg>`,
     heart: `<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9.4C1.7 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.5 3.4 4.4 6.6C19.5 15.4 12 20 12 20z"/></svg>`,
     drop: `<svg viewBox="0 0 24 24"><path d="M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg>`,
@@ -242,7 +243,7 @@
       <div class="puck-icon">${ICON.puck}</div>
       <div><div class="kicker">${live ? "Pågår nu!" : `Kl ${puckEvent.start} · ${C.puckThrow.title}`}</div>
       <b>${esc(C.puckThrow.reminder)} kl ${puckEvent.start}! 🏒</b>
-      ${compact ? "" : `<div class="muted">Puckkastningen pågår ${puckEvent.start}–${puckEvent.end}.</div>`}</div></div>`;
+      ${compact ? `<div class="muted">${esc(C.puckThrow.whereShort)}</div>` : `<div class="muted">Puckkastningen pågår ${puckEvent.start}–${puckEvent.end}. ${esc(C.puckThrow.where)}</div>`}</div></div>`;
   }
 
   // Vy över isen: "publik" = som man ser hallen när man kommer in (entré & försäljning närmast), "ledare" = från båset.
@@ -267,7 +268,7 @@
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     const T = 160, B = 1180; // isens över- och underkant
     return `<figure class="rink-map card public">
-      <svg viewBox="-20 -150 2300 1710" role="img" aria-label="Karta över hallen sedd från entrén: Entré och försäljning (Team 16 säljer fika, lunch och smått) närmast nere till vänster, där du kommer in. Plan 2 i vänstra änden och Plan 1 i högra änden. Mittzonen är vilozon. Spelarbås och speaker på bortre långsidan. Hyllan (ledarfika, endast ledare) på högra kortsidan. Påfyllning av vattenflaskor i sliprummet mitt på vänstra kortsidan, under matchklockan. Tävlingar i övre vänstra hörnet. Bakom båsen, från där rinkens kurva slutar bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
+      <svg viewBox="-20 -150 2300 1700" role="img" aria-label="Karta över hallen sedd från entrén: Entré och försäljning (Team 16 säljer fika, lunch och smått) närmast nere till vänster, där du kommer in. Plan 2 i vänstra änden och Plan 1 i högra änden. Mittzonen är vilozon. Spelarbås och speaker på bortre långsidan. Hyllan (ledarfika, endast ledare) på högra kortsidan. Påfyllning av vattenflaskor i sliprummet mitt på vänstra kortsidan, under matchklockan. Trekamp i bortglömda gången i övre vänstra hörnet. Tävlingar och publiktoaletter längst bort nere till höger, bortanför läktaren. Bakom båsen, från där rinkens kurva slutar bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
         <defs><pattern id="hatch2" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip2"><rect x="100" y="${T}" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="benches">
           <rect x="590" y="22" width="370" height="104" rx="16" class="bench"/><text x="775" y="92">BÅS</text>
@@ -282,7 +283,7 @@
         <g class="contest">
           <rect x="-14" y="-140" width="98" height="480" rx="24"/>
           <g transform="translate(5 -122) scale(2.5)" class="ico">${ICON.trophy.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text transform="translate(35 125) rotate(-90)">TÄVLINGAR</text>
+          <text transform="translate(35 125) rotate(-90)">TREKAMP</text>
         </g>
         <g class="water">
           <rect x="-14" y="400" width="98" height="540" rx="24"/>
@@ -313,6 +314,13 @@
           <g class="plan-label p1"><rect x="1490" y="595" width="360" height="150" rx="75"/><text x="1670" y="700">PLAN 1</text></g>
         </g>
         <rect x="100" y="${T}" width="2000" height="1020" rx="260" class="boards"/>
+        <g class="contest wide">
+          <rect x="1420" y="1250" width="180" height="130" rx="30" class="wc"/>
+          <text x="1510" y="1315" class="wct">WC</text>
+          <rect x="1630" y="1250" width="620" height="130" rx="30"/>
+          <g transform="translate(1666 1285) scale(2.5)" class="ico">${ICON.trophy.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <text x="1990" y="1315">TÄVLINGAR</text>
+        </g>
         <g class="entrance big">
           <path d="M210 1236 L150 1196" class="arrow"/>
           <rect x="100" y="1236" width="1240" height="300" rx="40"/>
@@ -329,7 +337,8 @@
         <span class="cap"><span class="rest-chip">Vilozon</span> mitten – avbytare, ledare &amp; ispersonal</span>
         <span class="cap"><span class="bench-chip">Bås</span> bortre långsidan, speaker i mitten</span>
         <span class="cap"><span class="water-chip">${ICON.drop}Vattenflaskor</span> sliprummet mitt på vänstra kortsidan, under matchklockan</span>
-        <span class="cap"><span class="contest-chip">${ICON.trophy}Tävlingar</span> övre vänstra hörnet</span>
+        <span class="cap"><span class="contest-chip">${ICON.trophy}Trekamp</span> bortglömda gången, övre vänstra hörnet</span>
+        <span class="cap"><span class="contest-chip">${ICON.trophy}Tävlingar</span> <span class="wc-chip">WC</span> längst bort till höger, bortanför läktaren vid publiktoaletterna</span>
         <span class="cap"><span class="zone-chip">Spelar- &amp; ledarområde</span> avspärrat bakom båsen, från där rinkens kurva slutar bort till Hyllan</span>
         <span class="cap"><span class="shelf-chip">Hyllan</span> högra kortsidan – endast ledare</span>
       </figcaption>
@@ -341,8 +350,15 @@
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     return `<figure class="rink-map card">
-      <svg viewBox="-200 0 2440 1490" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och försäljning uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan. Tävlingar i nedre högra hörnet. Bakom båsen, från där rinkens kurva slutar bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
+      <svg viewBox="-200 0 2440 1490" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och försäljning uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan. Trekamp i bortglömda gången i nedre högra hörnet. Tävlingar och publiktoaletter uppe till vänster, bortanför läktaren. Bakom båsen, från där rinkens kurva slutar bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
         <defs><pattern id="hatch" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
+        <g class="contest wide">
+          <rect x="-180" y="34" width="620" height="130" rx="30"/>
+          <g transform="translate(-144 69) scale(2.5)" class="ico">${ICON.trophy.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <text x="190" y="99">TÄVLINGAR</text>
+          <rect x="470" y="34" width="180" height="130" rx="30" class="wc"/>
+          <text x="560" y="99" class="wct">WC</text>
+        </g>
         <g class="shelf">
           <rect x="-180" y="200" width="200" height="1020" rx="28"/>
           <g transform="translate(-122 268) scale(3.6)" class="ico">${ICON.cup.replace(/<\/?svg[^>]*>/g, "")}</g>
@@ -393,7 +409,7 @@
         <g class="contest">
           <rect x="2116" y="1000" width="98" height="480" rx="24"/>
           <g transform="translate(2135 1018) scale(2.5)" class="ico">${ICON.trophy.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text transform="translate(2165 1265) rotate(90)">TÄVLINGAR</text>
+          <text transform="translate(2165 1265) rotate(90)">TREKAMP</text>
         </g>
         <g class="benches">
           <rect x="590" y="1236" width="370" height="104" rx="16" class="bench"/>
@@ -411,7 +427,8 @@
         <span class="cap"><span class="bench-chip">Bås</span> nedre långsidan, speaker i mitten</span>
         <span class="cap"><span class="shelf-chip">Hyllan</span> längs vänstra kortsidan – ledarfika, endast ledare</span>
         <span class="cap"><span class="water-chip">${ICON.drop}Vattenflaskor</span> sliprummet mitt på högra kortsidan, under matchklockan</span>
-        <span class="cap"><span class="contest-chip">${ICON.trophy}Tävlingar</span> nedre högra hörnet</span>
+        <span class="cap"><span class="contest-chip">${ICON.trophy}Trekamp</span> bortglömda gången, nedre högra hörnet</span>
+        <span class="cap"><span class="contest-chip">${ICON.trophy}Tävlingar</span> <span class="wc-chip">WC</span> uppe till vänster, bortanför läktaren vid publiktoaletterna</span>
         <span class="cap"><span class="zone-chip">Spelar- &amp; ledarområde</span> avspärrat bakom båsen, från där rinkens kurva slutar bort till Hyllan</span>
         <span class="cap-ent">${ICON.door} Entré &amp; försäljning uppe till höger</span>
       </figcaption>
@@ -667,7 +684,7 @@
         html += `<div class="slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b></div><div class="event resurface">${ICON.ice} Spolning · ${dur(e)} min<span class="pill"></span></div></div>`;
       } else if (e.type === "puck") {
         html += `<div class="slot" ${attrs(e)}><div class="slot-time">${origTime(e)}<b>${e.start}</b><small>${e.end}</small></div>
-          <div class="event puck">${ICON.puck}<div><b>Puckkastning · ${dur(e)} min</b><div>${esc(C.puckThrow.reminder)}! 🏒</div></div><span class="pill"></span></div></div>`;
+          <div class="event puck">${ICON.puck}<div><b>Puckkastning · ${dur(e)} min</b><div>${esc(C.puckThrow.reminder)}! 🏒</div><div class="muted">${esc(C.puckThrow.whereShort)}</div></div><span class="pill"></span></div></div>`;
       } else if (e.type === "lunch") {
         const l = lunchEvent(e, teamMatch);
         if (l) html += `<div class="slot lunch-slot" ${attrs(e)}><div class="slot-time"><b>${e.start}</b></div>${l}</div>`;
@@ -1560,9 +1577,9 @@
         <p class="buddy-sub">${esc(C.buddy.subtitle)}</p>
         <p style="margin:0">${esc(C.buddy.text)}</p>
       </section>` : ""}
-      ${C.contests ? `<section class="card info-card"><h3>${ICON.trophy} Tävlingar</h3>
+      ${C.contests ? `<section class="card info-card"><h3>${ICON.trophy} Tävlingar &amp; trekamp</h3>
         <p style="margin:0 0 10px"><b>${esc(C.contests.text)}</b></p>
-        <p class="note">${ICON.pin}<span>${esc(C.contests.where)}</span></p>
+        ${C.contests.places.map((x) => `<p class="note">${ICON.pin}<span><b>${esc(x.name)}:</b> ${esc(x.where)}</span></p>`).join("")}
       </section>` : ""}
       ${C.water ? `<section class="card info-card"><h3>${ICON.drop} Fylla på vattenflaskor</h3>
         <p style="margin:0 0 10px"><b>${esc(C.water.text)}</b></p>
@@ -1678,7 +1695,7 @@
     { words: ["adress", "hitta", "karta", "vagbeskrivning", "ligger hallen", "var ar hallen", "fontana", "fontanahallen", "hitta dit", "aka"], answer: () =>
       `<p>📍 <b>${esc(C.venue.name)}</b>, ${esc(C.venue.address)}</p>${mapButtonsSmall()}<p class="q-note">🚗 ${esc(C.venue.parking)}</p>` },
     { words: ["puck", "puckar", "puckkastning", "puckkastningen", "kasta puck"], answer: () => puckEvent ?
-      `<p>🏒 <b>${esc(C.puckThrow.title)} kl ${puckEvent.start}–${puckEvent.end}.</b> ${esc(C.puckThrow.reminder)}!</p>` : `<p>Ingen puckkastning finns i schemat.</p>` },
+      `<p>🏒 <b>${esc(C.puckThrow.title)} kl ${puckEvent.start}–${puckEvent.end}.</b> ${esc(C.puckThrow.reminder)}!</p><p>${esc(C.puckThrow.where)}</p>` : `<p>Ingen puckkastning finns i schemat.</p>` },
     { words: ["kafe", "kafeteria", "kiosk", "kaffe", "fika", "godis", "kopa", "handla", "forsaljning", "saljer", "dricka", "dryck", "hungrig", "korv", "varmkorv", "soppa", "gulasch", "gulaschsoppa", "frukost", "macka", "mackor", "frukostmacka", "frukostmackor", "swish"], answer: () =>
       `<p>☕ <b>${esc(C.sales.text)}</b></p><ul class="q-list">${C.sales.items.map((i) => `<li><b>${esc(i.when)}:</b> ${esc(i.what)}</li>`).join("")}</ul>${C.leaderFika ? `<p class="q-note">Ledare: ${esc(C.leaderFika.text)} ${esc(C.leaderFika.where)}</p>` : ""}` },
     { words: ["ledarfika", "ledare fika", "hyllan"], answer: () => `<p>☕ ${esc(C.leaderFika.text)}</p><p>${esc(C.leaderFika.where)}</p><p class="q-note">${esc(C.leaderFika.rule)}</p>` },
@@ -1691,8 +1708,12 @@
       return `<ul class="q-list">${C.rules.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>${rs.length ? `<p class="q-note">Spolning: ${rs.join(", ")}</p>` : ""}`; } },
     { words: ["kompis", "kompisen", "lagets kompis", "kompisar", "utse", "utses", "utmarkelse", "basta kompis", "snallast", "schyst", "schysst"], answer: () =>
       `<p>💛 <b>${esc(C.buddy.title)} – ${esc(C.buddy.subtitle)}</b></p><p>${esc(C.buddy.text)}</p>` },
-    { words: ["tavling", "tavlingar", "tavlingarna", "tavla", "vinna", "vinst", "vinster"], answer: () =>
-      `<p>🏆 <b>${esc(C.contests.text)}</b></p><p>${esc(C.contests.where)}</p>` },
+    { words: ["tavling", "tavlingar", "tavlingarna", "tavla", "trekamp", "trekampen", "bortglomda", "bortglomda gangen"], answer: () =>
+      `<p>🏆 <b>${esc(C.contests.text)}</b></p><ul class="q-list">${C.contests.places.map((x) => `<li><b>${esc(x.name)}:</b> ${esc(x.where)}</li>`).join("")}</ul>` },
+    { words: ["lotteri", "lotteriet", "lott", "lotter", "lotterna", "vinst", "vinster", "vinna", "kopa puck", "kopa puckar", "kopa lotter"], answer: () =>
+      `<p>🎟️ <b>${esc(C.puckThrow.where)}</b></p>${puckEvent ? `<p>Puckkastningen är kl ${puckEvent.start}–${puckEvent.end}.</p>` : ""}` },
+    { words: ["toalett", "toaletter", "toaletten", "toa", "wc", "kissa", "bajsa", "dass"], answer: () =>
+      `<p>🚻 ${esc(C.toilets)}</p>` },
     { words: ["vatten", "vattnet", "vattenflaska", "vattenflaskor", "vattenflaskan", "flaska", "flaskor", "flaskan", "fylla pa", "fyller pa", "pafyllning", "kran", "sliprum", "sliprummet", "torstig"], answer: () =>
       `<p>💧 <b>${esc(C.water.text)}</b></p><p>${esc(C.water.where)}</p>` },
     { words: ["slipa", "slipning", "skridsko", "skridskor", "skridskorna", "materialare", "slip"], answer: () =>

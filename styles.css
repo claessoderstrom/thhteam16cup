@@ -821,3 +821,9 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 .rink-map .zone text { fill: #c8102e; font: 900 46px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: 4px; text-anchor: middle; }
 @media (prefers-color-scheme: dark) { .rink-map .zone text { fill: #ff6b7d; } .rink-map .zone-bg { fill: rgba(255, 90, 110, .10); } }
 .zone-chip { display: inline-flex; align-items: center; white-space: nowrap; background: #fff; color: #c8102e; border: 2px dashed #c8102e; font-weight: 800; font-size: 12px; padding: 1px 8px; border-radius: 999px; }
+.rink-map .contest.wide text { text-anchor: middle; dominant-baseline: central; font-size: 60px; }
+.rink-map .contest.wide text.wct { font-size: 64px; letter-spacing: 2px; }
+.rink-map .contest rect.wc { fill: #23314d; }
+@media (prefers-color-scheme: dark) { .rink-map .contest rect.wc { fill: #3a4a6d; } }
+.wc-chip { display: inline-flex; align-items: center; gap: 3px; background: #23314d; color: #fff; font-weight: 800; font-size: 12px; padding: 2px 8px 2px 6px; border-radius: 999px; }
+.wc-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

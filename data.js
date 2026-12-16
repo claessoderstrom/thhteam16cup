@@ -48,7 +48,7 @@ window.CUP = {
   },
   // Försäljning i hallen (Team 16 säljer) – visas under Info, på rinkkartan och i Tyra
   sales: {
-    text: "Vi har försäljning av fika, lunch och annat smått. Stöd gärna Team 16 genom att handla direkt från oss!",
+    text: "Vi har försäljning av fika, lunch och annat smått direkt till höger innanför entrén. Stöd gärna Team 16 genom att handla direkt från oss!",
     items: [
       { when: "Morgon", what: "Kaffe och frukostmackor" },
       { when: "Under dagen", what: "Varmkorv, gulaschsoppa och fika – plus lite annat smått" },
@@ -56,9 +56,13 @@ window.CUP = {
   },
   // Tävlingar i hallen – visas under Info, på rinkkartan och i Tyra
   contests: {
-    text: "Under dagen har vi tävlingar i hallen – kom förbi och var med!",
-    where: "Tävlingarna finns i hörnet rakt över isen från entrén – på båssidan, vid samma kortsida som sliprummet.",
+    text: "Under dagen har vi tävlingar och trekamp i hallen – kom förbi och var med!",
+    places: [
+      { name: "Trekamp", where: "I bortglömda gången – hörnet rakt över isen från entrén, på båssidan vid samma kortsida som sliprummet." },
+      { name: "Tävlingar", where: "Längst in, bortanför läktaren vid publiktoaletterna." },
+    ],
   },
+  toilets: "Publiktoaletterna ligger längst in, bortanför läktaren – där har vi också tävlingar.",
   // Lagets kompis – visas under Info och i Tyra
   buddy: {
     title: "Lagets kompis",
@@ -83,6 +87,8 @@ window.CUP = {
   puckThrow: {
     title: "Puckkastning",
     reminder: "Glöm inte att köpa puckar till puckkastningen",
+    where: "Puckar och lotter köper du rakt fram innanför entrén – utanför kafeterian/vaktis.",
+    whereShort: "Puckar & lotter: rakt fram innanför entrén.",
   },
 
   // Omklädningsrum per klubb. null = inte bestämt än (visas som "Meddelas senare").
