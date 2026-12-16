@@ -810,3 +810,9 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 .sales-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .sales-list li { display: flex; gap: 10px; align-items: baseline; }
 .sales-list .when { flex: none; min-width: 92px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--gold); }
+.rink-map .contest rect { fill: #a8823f; stroke: #23314d; stroke-width: 8; }
+.rink-map .contest text { fill: #fff; font: 900 56px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; letter-spacing: 3px; }
+.rink-map .contest .ico { stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rink-map .contest .arrow { stroke: #a8823f; stroke-width: 12; stroke-linecap: round; }
+.contest-chip { display: inline-flex; align-items: center; gap: 3px; background: #a8823f; color: #fff; font-weight: 800; font-size: 12px; padding: 2px 8px 2px 6px; border-radius: 999px; }
+.contest-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }

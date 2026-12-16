@@ -54,6 +54,11 @@ window.CUP = {
       { when: "Under dagen", what: "Varmkorv, gulaschsoppa och fika – plus lite annat smått" },
     ],
   },
+  // Tävlingar i hallen – visas under Info, på rinkkartan och i Tyra
+  contests: {
+    text: "Under dagen har vi tävlingar i hallen – kom förbi och var med!",
+    where: "Tävlingarna finns i hörnet rakt över isen från entrén – på båssidan, vid samma kortsida som sliprummet.",
+  },
   // Lagets kompis – visas under Info och i Tyra
   buddy: {
     title: "Lagets kompis",
