@@ -806,3 +806,7 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 .buddy-card { border-left: 4px solid var(--gold); }
 .buddy-card h3 svg { color: var(--gold); }
 .buddy-sub { margin: -4px 0 8px; font-style: italic; font-weight: 700; color: var(--gold); }
+.sales-card { border-left: 4px solid var(--red, #c8102e); }
+.sales-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sales-list li { display: flex; gap: 10px; align-items: baseline; }
+.sales-list .when { flex: none; min-width: 92px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--gold); }

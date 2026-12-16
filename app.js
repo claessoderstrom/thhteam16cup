@@ -244,7 +244,7 @@
       ${compact ? "" : `<div class="muted">Puckkastningen pågår ${puckEvent.start}–${puckEvent.end}.</div>`}</div></div>`;
   }
 
-  // Vy över isen: "publik" = som man ser hallen när man kommer in (entré & kafeteria närmast), "ledare" = från båset.
+  // Vy över isen: "publik" = som man ser hallen när man kommer in (entré & försäljning närmast), "ledare" = från båset.
   const RINK_KEY = "thhcup.rinkView";
   const rinkView = () => { try { return localStorage.getItem(RINK_KEY) === "ledare" ? "ledare" : "publik"; } catch (e) { return "publik"; } };
   function rinkMap() {
@@ -260,13 +260,13 @@
       const t = document.createElement("div"); t.innerHTML = rinkMap(); fig.replaceWith(t.firstElementChild); bindRink();
     }));
   }
-  // Publikvy: hallen som man ser den när man kliver in – entré & kafeteria närmast (nere), båsen på bortre långsidan.
+  // Publikvy: hallen som man ser den när man kliver in – entré & försäljning närmast (nere), båsen på bortre långsidan.
   function rinkMapPublic() {
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     const T = 160, B = 1180; // isens över- och underkant
     return `<figure class="rink-map card public">
-      <svg viewBox="-20 0 2300 1560" role="img" aria-label="Karta över hallen sedd från entrén: Entré och kafeteria närmast nere till vänster, där du kommer in. Plan 2 i vänstra änden och Plan 1 i högra änden. Mittzonen är vilozon. Spelarbås och speaker på bortre långsidan. Hyllan (ledarfika, endast ledare) på högra kortsidan. Påfyllning av vattenflaskor i sliprummet mitt på vänstra kortsidan, under matchklockan.">
+      <svg viewBox="-20 0 2300 1560" role="img" aria-label="Karta över hallen sedd från entrén: Entré och försäljning (Team 16 säljer fika, lunch och smått) närmast nere till vänster, där du kommer in. Plan 2 i vänstra änden och Plan 1 i högra änden. Mittzonen är vilozon. Spelarbås och speaker på bortre långsidan. Hyllan (ledarfika, endast ledare) på högra kortsidan. Påfyllning av vattenflaskor i sliprummet mitt på vänstra kortsidan, under matchklockan.">
         <defs><pattern id="hatch2" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip2"><rect x="100" y="${T}" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="benches">
           <rect x="590" y="22" width="370" height="104" rx="16" class="bench"/><text x="775" y="92">BÅS</text>
@@ -307,12 +307,12 @@
           <rect x="100" y="1236" width="1240" height="300" rx="40"/>
           <g transform="translate(150 1290) scale(5)" class="ico">${ICON.door.replace(/<\/?svg[^>]*>/g, "")}</g>
           <g transform="translate(290 1290) scale(5)" class="ico">${ICON.cup.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text x="440" y="1372">Entré &amp; kafeteria</text>
-          <text x="440" y="1460" class="sub">Mat, dryck &amp; fika</text>
+          <text x="440" y="1372">Entré &amp; försäljning</text>
+          <text x="440" y="1460" class="sub">Fika, lunch &amp; smått</text>
         </g>
       </svg>
       <figcaption>
-        <span class="cap-ent big">${ICON.door}<span><b>Entré &amp; kafeteria</b> nere till vänster – där du kommer in</span></span>
+        <span class="cap-ent big">${ICON.door}<span><b>Entré &amp; försäljning</b> nere till vänster – där du kommer in</span></span>
         <span class="cap"><span class="plan p2">Plan 2</span> vänstra änden</span>
         <span class="cap"><span class="plan p1">Plan 1</span> högra änden</span>
         <span class="cap"><span class="rest-chip">Vilozon</span> mitten – avbytare, ledare &amp; ispersonal</span>
@@ -328,7 +328,7 @@
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     return `<figure class="rink-map card">
-      <svg viewBox="-200 0 2440 1370" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och kafeteria uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan.">
+      <svg viewBox="-200 0 2440 1370" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och försäljning uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan.">
         <defs><pattern id="hatch" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="shelf">
           <rect x="-180" y="200" width="200" height="1020" rx="28"/>
@@ -346,7 +346,7 @@
           <rect x="1350" y="18" width="830" height="124" rx="32"/>
           <g transform="translate(1392 49) scale(2.6)" class="ico">${ICON.door.replace(/<\/?svg[^>]*>/g, "")}</g>
           <g transform="translate(1470 49) scale(2.6)" class="ico">${ICON.food.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text x="1555" y="102">Entré &amp; kafeteria</text>
+          <text x="1555" y="102">Entré &amp; försäljning</text>
         </g>
         <g clip-path="url(#rinkclip)">
           <rect x="100" y="200" width="2000" height="1020" fill="#fff"/>
@@ -388,7 +388,7 @@
         <span class="cap"><span class="bench-chip">Bås</span> nedre långsidan, speaker i mitten</span>
         <span class="cap"><span class="shelf-chip">Hyllan</span> längs vänstra kortsidan – ledarfika, endast ledare</span>
         <span class="cap"><span class="water-chip">${ICON.drop}Vattenflaskor</span> sliprummet mitt på högra kortsidan, under matchklockan</span>
-        <span class="cap-ent">${ICON.door} Entré &amp; kafeteria uppe till höger</span>
+        <span class="cap-ent">${ICON.door} Entré &amp; försäljning uppe till höger</span>
       </figcaption>
     </figure>`;
   }
@@ -1522,6 +1522,10 @@
       ${(C.morning || []).length ? `<section class="card info-card morning"><h3>${ICON.cal} Samling på morgonen</h3>
         <div class="morning-list">${C.morning.map((m) => `<div class="morning-item"><span class="mtime">${esc(m.time)}</span><div><b>${esc(m.title)}</b><div>${esc(m.text)}</div>${m.where ? `<p class="note">${ICON.pin}<span>${esc(m.where)}</span></p>` : ""}</div></div>`).join("")}</div>
       </section>` : ""}
+      ${C.sales ? `<section class="card info-card sales-card"><h3>${ICON.cup} Fika, lunch &amp; smått – stöd Team 16</h3>
+        <p style="margin:0 0 10px"><b>${esc(C.sales.text)}</b></p>
+        <ul class="sales-list">${C.sales.items.map((i) => `<li><span class="when">${esc(i.when)}</span><span>${esc(i.what)}</span></li>`).join("")}</ul>
+      </section>` : ""}
       ${C.leaderFika ? `<section class="card info-card"><h3>${ICON.cup} Ledarfika</h3>
         <p style="margin:0 0 10px"><b>${esc(C.leaderFika.text)}</b></p>
         <p class="note">${ICON.pin}<span>${esc(C.leaderFika.where)}</span></p>
@@ -1646,8 +1650,8 @@
       `<p>📍 <b>${esc(C.venue.name)}</b>, ${esc(C.venue.address)}</p>${mapButtonsSmall()}<p class="q-note">🚗 ${esc(C.venue.parking)}</p>` },
     { words: ["puck", "puckar", "puckkastning", "puckkastningen", "kasta puck"], answer: () => puckEvent ?
       `<p>🏒 <b>${esc(C.puckThrow.title)} kl ${puckEvent.start}–${puckEvent.end}.</b> ${esc(C.puckThrow.reminder)}!</p>` : `<p>Ingen puckkastning finns i schemat.</p>` },
-    { words: ["kafe", "kafeteria", "kiosk", "kaffe", "fika", "godis", "kopa", "dricka", "dryck", "hungrig", "korv", "swish"], answer: () =>
-      `<p>☕ ${esc(C.food.find((f) => /kafeteria/i.test(f)) || "Kafeteria finns i ishallen.")}</p>${C.leaderFika ? `<p class="q-note">Ledare: ${esc(C.leaderFika.text)} ${esc(C.leaderFika.where)}</p>` : ""}` },
+    { words: ["kafe", "kafeteria", "kiosk", "kaffe", "fika", "godis", "kopa", "handla", "forsaljning", "saljer", "dricka", "dryck", "hungrig", "korv", "varmkorv", "soppa", "gulasch", "gulaschsoppa", "frukost", "macka", "mackor", "frukostmacka", "frukostmackor", "swish"], answer: () =>
+      `<p>☕ <b>${esc(C.sales.text)}</b></p><ul class="q-list">${C.sales.items.map((i) => `<li><b>${esc(i.when)}:</b> ${esc(i.what)}</li>`).join("")}</ul>${C.leaderFika ? `<p class="q-note">Ledare: ${esc(C.leaderFika.text)} ${esc(C.leaderFika.where)}</p>` : ""}` },
     { words: ["ledarfika", "ledare fika", "hyllan"], answer: () => `<p>☕ ${esc(C.leaderFika.text)}</p><p>${esc(C.leaderFika.where)}</p><p class="q-note">${esc(C.leaderFika.rule)}</p>` },
     { words: ["lunch", "lunchen", "lunchtider", "ata", "mat", "maten", "foreningslokal", "foreningslokalen", "mellanmal"], answer: () => {
       const ls = C.schedule.filter((e) => e.type === "lunch");
@@ -1711,7 +1715,7 @@
   function quickQuestions() {
     const favs = getFavs().filter((id) => team(id)), f = favs[0] && teamName(favs[0]);
     return (f ? [`När spelar ${f} nästa gång?`, `Vilken tröja har ${f}?`, `När äter ${f} lunch?`, `Vilket omklädningsrum har ${f}?`]
-      : ["När spelar mitt lag nästa gång?"]).concat(["Vad händer just nu?", "Lunchtider", "Var parkerar jag?", "Var ligger hallen?", "När är puckkastningen?", "Kafeteria", "Ligger schemat efter?", "Kontakt"]);
+      : ["När spelar mitt lag nästa gång?"]).concat(["Vad händer just nu?", "Lunchtider", "Var parkerar jag?", "Var ligger hallen?", "När är puckkastningen?", "Fika & försäljning", "Ligger schemat efter?", "Kontakt"]);
   }
   function chatAsk(text) {
     text = String(text || "").trim().slice(0, 200); if (!text) return;
