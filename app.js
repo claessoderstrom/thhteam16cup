@@ -1519,7 +1519,7 @@
           <div class="sign-text">
             <p class="sign-kicker">Hyllan · Ledarfika</p>
             <h1>Endast för ledare</h1>
-            <p class="sign-main">Barn får inte gå upp i trappan.</p>
+            <p class="sign-main">Barn får inte gå upp i trappan – annat än vid lunch.</p>
             <p class="sign-sub">Här uppe bjuder vi ledarna på kaffe och kaka ☕ Tack för att ni hjälper oss att hålla trappan fri – det är för allas säkerhet!</p>
           </div>
         </div>

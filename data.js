@@ -44,7 +44,7 @@ window.CUP = {
   leaderFika: {
     text: "Vi bjuder alla ledare på kaffe och kaka.",
     where: "Uppe vid vårt förråd på hyllan: gå förbi omklädningsrummen, uppför trappan och fortsätt sedan upp till höger.",
-    rule: "Hyllan är enbart för ledare – inga barn får gå upp i trappan. Det sitter en skylt vid trappan.",
+    rule: "Hyllan är enbart för ledare – inga barn får gå upp i trappan annat än vid lunch. Det sitter en skylt vid trappan.",
   },
   // Försäljning i hallen (Team 16 säljer) – visas under Info, på rinkkartan och i Tyra
   sales: {
