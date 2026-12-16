@@ -267,7 +267,7 @@
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     const T = 160, B = 1180; // isens över- och underkant
     return `<figure class="rink-map card public">
-      <svg viewBox="-20 -150 2300 1710" role="img" aria-label="Karta över hallen sedd från entrén: Entré och försäljning (Team 16 säljer fika, lunch och smått) närmast nere till vänster, där du kommer in. Plan 2 i vänstra änden och Plan 1 i högra änden. Mittzonen är vilozon. Spelarbås och speaker på bortre långsidan. Hyllan (ledarfika, endast ledare) på högra kortsidan. Påfyllning av vattenflaskor i sliprummet mitt på vänstra kortsidan, under matchklockan. Tävlingar i övre vänstra hörnet. Bakom båsen, från tävlingarna bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
+      <svg viewBox="-20 -150 2300 1710" role="img" aria-label="Karta över hallen sedd från entrén: Entré och försäljning (Team 16 säljer fika, lunch och smått) närmast nere till vänster, där du kommer in. Plan 2 i vänstra änden och Plan 1 i högra änden. Mittzonen är vilozon. Spelarbås och speaker på bortre långsidan. Hyllan (ledarfika, endast ledare) på högra kortsidan. Påfyllning av vattenflaskor i sliprummet mitt på vänstra kortsidan, under matchklockan. Tävlingar i övre vänstra hörnet. Bakom båsen, från där rinkens kurva slutar bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
         <defs><pattern id="hatch2" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip2"><rect x="100" y="${T}" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="benches">
           <rect x="590" y="22" width="370" height="104" rx="16" class="bench"/><text x="775" y="92">BÅS</text>
@@ -275,8 +275,8 @@
           <rect x="975" y="14" width="250" height="118" rx="16" class="speaker"/><text x="1100" y="88" class="spk">SPEAKER</text>
         </g>
         <g class="zone">
-          <rect x="84" y="-110" width="2104" height="270" class="zone-bg"/>
-          <path d="M84 -110 H2188 V420" class="barrier-bg"/><path d="M84 -110 H2188 V420" class="barrier"/>
+          <rect x="360" y="-110" width="1828" height="270" class="zone-bg"/>
+          <path d="M360 160 V-110 H2188 V420" class="barrier-bg"/><path d="M360 160 V-110 H2188 V420" class="barrier"/>
           <text x="1100" y="-34">SPELAR- &amp; LEDAROMRÅDE</text>
         </g>
         <g class="contest">
@@ -330,7 +330,7 @@
         <span class="cap"><span class="bench-chip">Bås</span> bortre långsidan, speaker i mitten</span>
         <span class="cap"><span class="water-chip">${ICON.drop}Vattenflaskor</span> sliprummet mitt på vänstra kortsidan, under matchklockan</span>
         <span class="cap"><span class="contest-chip">${ICON.trophy}Tävlingar</span> övre vänstra hörnet</span>
-        <span class="cap"><span class="zone-chip">Spelar- &amp; ledarområde</span> avspärrat bakom båsen, från tävlingarna bort till Hyllan</span>
+        <span class="cap"><span class="zone-chip">Spelar- &amp; ledarområde</span> avspärrat bakom båsen, från där rinkens kurva slutar bort till Hyllan</span>
         <span class="cap"><span class="shelf-chip">Hyllan</span> högra kortsidan – endast ledare</span>
       </figcaption>
     </figure>`;
@@ -341,7 +341,7 @@
     const circle = (x, y) => `<circle cx="${x}" cy="${y}" r="150" class="rl"/><circle cx="${x}" cy="${y}" r="13" class="rd"/>
       <path d="M${x - 55} ${y - 22}h40v-40M${x + 55} ${y - 22}h-40v-40M${x - 55} ${y + 22}h40v40M${x + 55} ${y + 22}h-40v40" class="rl thin"/>`;
     return `<figure class="rink-map card">
-      <svg viewBox="-200 0 2440 1490" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och försäljning uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan. Tävlingar i nedre högra hörnet. Bakom båsen, från tävlingarna bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
+      <svg viewBox="-200 0 2440 1490" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och försäljning uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan. Tävlingar i nedre högra hörnet. Bakom båsen, från där rinkens kurva slutar bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
         <defs><pattern id="hatch" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="shelf">
           <rect x="-180" y="200" width="200" height="1020" rx="28"/>
@@ -386,8 +386,8 @@
         </g>
         <rect x="100" y="200" width="2000" height="1020" rx="260" class="boards"/>
         <g class="zone">
-          <rect x="-80" y="1220" width="2196" height="240" class="zone-bg"/>
-          <path d="M2116 1460 H-80 V1220" class="barrier-bg"/><path d="M2116 1460 H-80 V1220" class="barrier"/>
+          <rect x="-80" y="1220" width="1920" height="240" class="zone-bg"/>
+          <path d="M1840 1220 V1460 H-80 V1220" class="barrier-bg"/><path d="M1840 1220 V1460 H-80 V1220" class="barrier"/>
           <text x="1100" y="1420">SPELAR- &amp; LEDAROMRÅDE</text>
         </g>
         <g class="contest">
@@ -412,7 +412,7 @@
         <span class="cap"><span class="shelf-chip">Hyllan</span> längs vänstra kortsidan – ledarfika, endast ledare</span>
         <span class="cap"><span class="water-chip">${ICON.drop}Vattenflaskor</span> sliprummet mitt på högra kortsidan, under matchklockan</span>
         <span class="cap"><span class="contest-chip">${ICON.trophy}Tävlingar</span> nedre högra hörnet</span>
-        <span class="cap"><span class="zone-chip">Spelar- &amp; ledarområde</span> avspärrat bakom båsen, från tävlingarna bort till Hyllan</span>
+        <span class="cap"><span class="zone-chip">Spelar- &amp; ledarområde</span> avspärrat bakom båsen, från där rinkens kurva slutar bort till Hyllan</span>
         <span class="cap-ent">${ICON.door} Entré &amp; försäljning uppe till höger</span>
       </figcaption>
     </figure>`;
