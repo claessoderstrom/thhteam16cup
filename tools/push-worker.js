@@ -13,6 +13,18 @@
 // "🍽️ Lunch" ca 5 min före varje sittning, en gång per sittning. Matchnotiser ("🏒 THH 1 spelar kl 10:18")
 // går 10 min före varje omgång, bara till telefoner som följer något av lagen. Fasta notiser (scheduled i
 // notify.json, t.ex. välkomstnotisen kl 07:55) går till alla. Gör bara något på cupdagen (CUP_DATE).
+//
+// E-post från den delade brevlådan via Microsoft Graph (app-registrering i Entra, application-behörigheter
+// Mail.Send + Mail.Read). Inställningar: MS_TENANT_ID, MS_CLIENT_ID, MAILBOX (vanliga variabler) och
+// MS_CLIENT_SECRET (hemlighet, läggs in i Cloudflare – aldrig i repot).
+//   GET  /mail/status                               – (admin) är Graph inställt och når vi brevlådan?
+//   POST /mail/send   { to, name, club, subject, html, inline, test } – (admin) skicka ett mejl
+//   POST /mail/poll                                 – (admin) läs svar nu (görs annars var 5:e minut)
+//   GET  /phones                                    – (admin) mobilnummer från kontaktpersonernas svar
+//   POST /phones      { club, phone }               – (admin) rätta/ta bort ett nummer för hand
+// Svar på utskicket matchas mot klubben (avsändaradress eller klubbnamnet i ämnesraden). Mobilnumret
+// plockas ur svarets egen text (inte det citerade mejlet) och sparas i KV under "phone:<klubb>". Det visas
+// bara i funktionärsdelen (kräver admin-nyckeln, som ligger i den krypterade funktionärsfilen).
 
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -190,9 +202,73 @@ export async function runLunch(env, now) {
   return { now: plan.now, done };
 }
 
+// ---------- E-post via Microsoft Graph ----------
+const mailReady = (env) => !!(env.MS_TENANT_ID && env.MS_CLIENT_ID && env.MS_CLIENT_SECRET && env.MAILBOX);
+async function graphToken(env) {
+  const r = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(env.MS_TENANT_ID)}/oauth2/v2.0/token`, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: env.MS_CLIENT_ID, client_secret: env.MS_CLIENT_SECRET, scope: "https://graph.microsoft.com/.default", grant_type: "client_credentials" }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error("Inloggning mot Microsoft misslyckades: " + (j.error_description || j.error || r.status));
+  return j.access_token;
+}
+async function graph(env, token, path, opts = {}) {
+  const r = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(env.MAILBOX) + path, {
+    ...opts, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(opts.headers || {}) } });
+  if (!r.ok) { const t = await r.text(); throw new Error(`Graph ${r.status}: ${t.slice(0, 300)}`); }
+  return r.status === 202 || r.status === 204 ? null : r.json();
+}
+const normEmail = (e) => String(e || "").trim().toLowerCase();
+const clubKey = (c) => String(c || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Svenska mobilnummer: 07X XXX XX XX, +46 7X …, 0046 7X … (mellanslag/bindestreck tillåtna)
+function findMobile(text) {
+  const t = String(text || "");
+  const m = t.match(/(?:\+|00)\s*46[\s\-]*(?:\(0\)[\s\-]*)?7(?:[\s\-]*\d){8}(?!\d)|(?<!\d)0[\s\-]*7(?:[\s\-]*\d){8}(?!\d)/);
+  if (!m) return null;
+  const d = "0" + m[0].replace(/\D/g, "").replace(/^(?:0046|46)/, "").replace(/^0/, "");
+  if (!/^07\d{8}$/.test(d)) return null;
+  return `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 8)} ${d.slice(8)}`;
+}
+// Svarets egen text – utan det citerade originalmejlet (Graph uniqueBody, annars kapa vid citatmarkör)
+function ownText(msg) {
+  const u = msg.uniqueBody && msg.uniqueBody.content;
+  let t = u || (msg.body && msg.body.content) || "";
+  if (!u) t = t.split(/\n\s*(?:-{2,}\s*(?:Original|Ursprungligt)|Från:|From:|Den .{0,80} skrev|On .{0,80} wrote|>)/i)[0];
+  return t.replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+async function pollReplies(env) {
+  if (!mailReady(env)) return { skipped: "Graph är inte inställt" };
+  const camp = await env.SUBS.get("mail:camp", "json");
+  if (!camp || !camp.since) return { skipped: "inget utskick gjort ännu" };
+  const token = await graphToken(env);
+  const q = `/mailFolders/inbox/messages?$filter=receivedDateTime ge ${camp.since}&$orderby=receivedDateTime desc&$top=50&$select=id,from,subject,receivedDateTime,uniqueBody,body`;
+  const list = await graph(env, token, q, { headers: { Prefer: 'outlook.body-content-type="text"' } });
+  const out = [];
+  for (const m of (list && list.value) || []) {
+    if (await env.SUBS.get("mailseen:" + m.id)) continue;
+    const from = normEmail(m.from && m.from.emailAddress && m.from.emailAddress.address);
+    const subj = String(m.subject || "");
+    let rec = (camp.to || []).find((x) => x.email === from);
+    if (!rec) rec = (camp.to || []).find((x) => x.club && subj.toLowerCase().includes(x.club.toLowerCase()));
+    await env.SUBS.put("mailseen:" + m.id, "1", { expirationTtl: 60 * 60 * 24 * 120 });
+    if (!rec) continue;
+    const text = ownText(m), phone = findMobile(text);
+    const key = "phone:" + clubKey(rec.club), old = await env.SUBS.get(key, "json");
+    if (!phone && old && old.phone) continue; // ett senare svar utan nummer skriver inte över ett nummer
+    const row = { club: rec.club, name: rec.name, email: rec.email, phone: phone || null, from, fromName: (m.from && m.from.emailAddress && m.from.emailAddress.name) || "",
+      at: m.receivedDateTime, snippet: phone ? "" : text.slice(0, 300), source: "mail" };
+    await env.SUBS.put(key, JSON.stringify(row));
+    out.push({ club: rec.club, phone: !!phone });
+  }
+  await env.SUBS.put("mail:lastpoll", new Date().toISOString());
+  return { checked: ((list && list.value) || []).length, saved: out };
+}
+
 export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(runLunch(env, new Date(ev.scheduledTime)).catch((e) => console.log("lunch", e && e.message)));
+    // Läs svar på utskicket var 5:e minut (bara om Graph är inställt och ett utskick har gjorts)
+    if (new Date(ev.scheduledTime).getUTCMinutes() % 5 === 0) ctx.waitUntil(pollReplies(env).catch((e) => console.log("mail", e && e.message)));
   },
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
@@ -246,6 +322,47 @@ export default {
         let subs = 0; cursor = undefined;
         do { const l = await env.SUBS.list({ prefix: "sub:", cursor }); subs += l.keys.length; cursor = l.list_complete ? null : l.cursor; } while (cursor);
         return json(req, { total: devs.length, today: perDay[today] || 0, installed, following, subscribers: subs, os, teams, perDay });
+      }
+      if (req.method === "GET" && path === "/mail/status") {
+        if (!mailReady(env)) return json(req, { configured: false, missing: ["MS_TENANT_ID", "MS_CLIENT_ID", "MS_CLIENT_SECRET", "MAILBOX"].filter((k) => !env[k]) });
+        const token = await graphToken(env);
+        const inbox = await graph(env, token, "/mailFolders/inbox?$select=displayName,totalItemCount,unreadItemCount");
+        return json(req, { configured: true, mailbox: env.MAILBOX, inbox, camp: await env.SUBS.get("mail:camp", "json"), lastPoll: await env.SUBS.get("mail:lastpoll") });
+      }
+      if (req.method === "POST" && path === "/mail/send") {
+        if (!mailReady(env)) return json(req, { error: "Graph är inte inställt" }, 400);
+        const b = await req.json();
+        const to = normEmail(b.to);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !b.subject || !b.html) return json(req, { error: "to, subject och html krävs" }, 400);
+        const attachments = (Array.isArray(b.inline) ? b.inline : []).slice(0, 5).map((a) => ({ "@odata.type": "#microsoft.graph.fileAttachment",
+          name: String(a.name || a.cid), contentType: String(a.type || "image/png"), contentBytes: String(a.b64), isInline: true, contentId: String(a.cid) }));
+        const token = await graphToken(env);
+        await graph(env, token, "/sendMail", { method: "POST", body: JSON.stringify({ saveToSentItems: true, message: {
+          subject: String(b.subject).slice(0, 250), body: { contentType: "HTML", content: String(b.html) },
+          toRecipients: [{ emailAddress: { address: to, name: String(b.name || "") } }], attachments } }) });
+        if (!b.test) { // kom ihåg mottagaren så att svaret kan kopplas till rätt klubb
+          const camp = (await env.SUBS.get("mail:camp", "json")) || { since: new Date(Date.now() - 60000).toISOString(), to: [] };
+          camp.to = camp.to.filter((x) => x.email !== to).concat([{ email: to, name: String(b.name || ""), club: String(b.club || ""), at: new Date().toISOString() }]);
+          await env.SUBS.put("mail:camp", JSON.stringify(camp));
+        }
+        return json(req, { ok: true, to, test: !!b.test });
+      }
+      if (req.method === "POST" && path === "/mail/poll") return json(req, await pollReplies(env));
+      if (req.method === "GET" && path === "/phones") {
+        const rows = []; let cursor;
+        do { const l = await env.SUBS.list({ prefix: "phone:", cursor }); for (const k of l.keys) { const v = await env.SUBS.get(k.name, "json"); if (v) rows.push(v); } cursor = l.list_complete ? null : l.cursor; } while (cursor);
+        const camp = await env.SUBS.get("mail:camp", "json");
+        return json(req, { phones: rows, sentTo: camp ? camp.to.length : 0, since: camp ? camp.since : null, lastPoll: await env.SUBS.get("mail:lastpoll") });
+      }
+      if (req.method === "POST" && path === "/phones") {
+        const b = await req.json();
+        if (!b.club) return json(req, { error: "club krävs" }, 400);
+        const key = "phone:" + clubKey(b.club);
+        if (!b.phone) { await env.SUBS.delete(key); return json(req, { ok: true, deleted: true }); }
+        const phone = findMobile(b.phone) || String(b.phone).slice(0, 30);
+        const old = (await env.SUBS.get(key, "json")) || {};
+        await env.SUBS.put(key, JSON.stringify({ ...old, club: String(b.club), name: b.name || old.name || "", email: normEmail(b.email || old.email), phone, at: new Date().toISOString(), source: "hand", snippet: "" }));
+        return json(req, { ok: true, phone });
       }
       if (req.method === "GET" && path === "/stats") {
         let n = 0, cursor; do { const l = await env.SUBS.list({ prefix: "sub:", cursor }); n += l.keys.length; cursor = l.list_complete ? null : l.cursor; } while (cursor);

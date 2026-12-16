@@ -827,3 +827,4 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 @media (prefers-color-scheme: dark) { .rink-map .contest rect.wc { fill: #3a4a6d; } }
 .wc-chip { display: inline-flex; align-items: center; gap: 3px; background: #23314d; color: #fff; font-weight: 800; font-size: 12px; padding: 2px 8px 2px 6px; border-radius: 999px; }
 .wc-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.phone-note { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; color: var(--muted, #6b6a70); }

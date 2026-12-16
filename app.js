@@ -933,7 +933,7 @@
     try { (remember ? localStorage : sessionStorage).setItem(FUNK_KEY, tb64(raw)); } catch (e) {}
   }
   function funkLogout() {
-    funk.data = null; funk.raw = null; funk.token = undefined; funk.msgStatus = "";
+    funk.data = null; funk.raw = null; funk.token = undefined; funk.msgStatus = ""; funk.phones = undefined; funk.usage = undefined;
     try { localStorage.removeItem(FUNK_KEY); sessionStorage.removeItem(FUNK_KEY); } catch (e) {}
   }
   async function funkResume() {
@@ -1160,6 +1160,16 @@
     </section>`;
   }
 
+  // Kontaktpersonernas mobilnummer – sparas av notistjänsten när de svarar på utskicket (bara för funktionärer)
+  function loadPhones() {
+    if (!PUSH || !pushKey() || funk.phonesLoading) return;
+    funk.phonesLoading = true;
+    funkPushApi("/phones").then((r) => { funk.phones = r; }).catch(() => { funk.phones = null; })
+      .then(() => { funk.phonesLoading = false; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
+  }
+  const phoneFor = (club) => { const l = funk.phones && funk.phones.phones; return (l || []).find((x) => x.club === club) || null; };
+  const telHref = (p) => String(p).replace(/[^+\d]/g, "");
+
   // Användarstatistik (anonym, från notistjänsten /usage)
   function loadUsage() {
     if (!PUSH || !pushKey() || funk.usageLoading) return;
@@ -1357,8 +1367,12 @@
     const clubSpan = (club) => { const g = clubs.find((c) => c.club === club).ids.flatMap(gamesFor).map((x) => x.round);
       return `${g.map((r) => r.start).sort()[0]}–${g.map((r) => r.end).sort().pop()}`; };
     const times = C.schedule.filter((e) => e.type !== "round" && e.type !== "lunch");
+    if (funk.phones === undefined && PUSH && pushKey()) { funk.phones = false; loadPhones(); }
     const contacts = (D.contacts || []).concat(clubs.filter((c) => cd(c.club).contact || cd(c.club).email)
-      .map((c) => ({ name: cd(c.club).contact || "", role: cname(c.club), email: cd(c.club).email, phone: cd(c.club).phone })));
+      .map((c) => { const r = phoneFor(c.club);
+        return { name: cd(c.club).contact || "", role: cname(c.club), club: c.club, email: cd(c.club).email, phone: cd(c.club).phone || (r && r.phone) || "", reply: r, editable: true }; }));
+    const ph = funk.phones && funk.phones.phones ? funk.phones : null;
+    const withPhone = contacts.filter((x) => x.editable && x.phone).length, clubContacts = contacts.filter((x) => x.editable).length;
 
     app.innerHTML = `<div class="stack funk">
       <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
@@ -1410,8 +1424,11 @@
       </section>
 
       ${contacts.length ? `<section class="card info-card"><h3>${ICON.phone} Kontakter</h3>
+        ${ph ? `<p class="muted" style="margin:0 0 10px;font-size:13.5px">📱 Mobilnummer: <b>${withPhone} av ${clubContacts}</b> kontaktpersoner. Nummer från svar på utskicket läggs till automatiskt (kollas var 5:e minut) och syns bara här.</p>` : ""}
         <div class="funk-list">${contacts.map((x) => `<div class="funk-row wrap"><span class="funk-team"><span><b>${esc(x.name || "–")}</b><small>${esc(x.role || "")}</small></span></span>
-          <span class="funk-actions">${x.phone ? `<a class="btn ghost" href="tel:${esc(x.phone.replace(/[^+\d]/g, ""))}">${ICON.phone} ${esc(x.phone)}</a>` : ""}${x.email ? `<a class="btn ghost" href="mailto:${esc(x.email)}">${ICON.mail} ${esc(x.email)}</a>` : ""}</span></div>`).join("")}</div></section>` : ""}
+          <span class="funk-actions">${x.phone ? `<a class="btn ghost" href="tel:${esc(telHref(x.phone))}">${ICON.phone} ${esc(x.phone)}</a><a class="btn ghost" href="sms:${esc(telHref(x.phone))}">💬 SMS</a>` : ""}${x.email ? `<a class="btn ghost" href="mailto:${esc(x.email)}">${ICON.mail} ${esc(x.email)}</a>` : ""}${x.editable && ph ? `<button class="btn ghost" data-phone-club="${esc(x.club)}" data-phone-name="${esc(x.name)}" data-phone-email="${esc(x.email || "")}" data-phone-cur="${esc(x.phone || "")}">✎ ${x.phone ? "Ändra" : "Lägg till"} nummer</button>` : ""}</span>
+          ${x.reply && x.reply.phone && x.reply.from && x.email && x.reply.from !== String(x.email).toLowerCase() ? `<p class="phone-note">Nummer från svar av ${esc(x.reply.fromName || x.reply.from)}</p>` : ""}
+          ${x.reply && !x.reply.phone && x.reply.snippet ? `<p class="phone-note">✉️ Svarade utan mobilnummer: ”${esc(x.reply.snippet.slice(0, 160))}”</p>` : ""}</div>`).join("")}</div></section>` : ""}
 
       ${(D.notes || []).length ? `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
       <section class="card info-card"><h3>${ICON.print} Skyltar att skriva ut</h3>
@@ -1422,6 +1439,12 @@
       ${D.updated ? `<p class="muted" style="font-size:12.5px;text-align:center;margin:0">Uppdaterad ${esc(D.updated)}</p>` : ""}
     </div>`;
     document.getElementById("funk-out").addEventListener("click", () => { funkLogout(); funk.tried = true; render(); });
+    app.querySelectorAll("[data-phone-club]").forEach((b) => b.addEventListener("click", async () => {
+      const v = prompt(`Mobilnummer till ${b.dataset.phoneName || b.dataset.phoneClub} (lämna tomt för att ta bort):`, b.dataset.phoneCur || "");
+      if (v === null) return;
+      try { await funkPushApi("/phones", { club: b.dataset.phoneClub, name: b.dataset.phoneName, email: b.dataset.phoneEmail, phone: v.trim() }); funk.phones = undefined; render(); }
+      catch (e) { alert("Kunde inte spara: " + e.message); }
+    }));
     bindFunkMessages();
     bindLunchNotify();
   }
