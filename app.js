@@ -1753,8 +1753,8 @@
       const g = (r) => `<ul class="q-list">${r.games.map((x) => `<li><span class="plan p${x[0]}">Plan ${x[0]}</span> ${teamLink(x[2])} – ${teamLink(x[3])}</li>`).join("")}</ul>`;
       return `${cur ? cur.type === "round" ? `<p>🔴 <b>Pågår nu</b> (omgång ${cur.no}, till ${cur.end}):</p>${g(cur)}` : `<p>Just nu: ${cur.type === "puck" ? "puckkastning" : "spolning"} till ${cur.end}.</p>` : `<p>Ingen match pågår just nu.</p>`}
         ${next ? `<p class="q-sub">Nästa omgång kl ${next.start}:</p>${g(next)}` : ""}`; } },
-    { words: ["kontakt", "kontakta", "ring", "ringa", "telefon", "mail", "mejl", "fraga nagon", "ansvarig", "arrangor"], answer: () =>
-      `<p>📞 Kontakta ${esc(C.contact.role.toLowerCase())} <b>${esc(C.contact.name)}</b>.</p><div class="btn-row"><a class="btn" href="${esc(C.contact.phoneHref)}">${ICON.phone} ${esc(C.contact.phone)}</a><a class="btn ghost" href="mailto:${esc(C.contact.email)}">${ICON.mail} Maila</a></div>` },
+    { words: ["kontakt", "kontakta", "kontaktperson", "ring", "ringa", "telefon", "mail", "mejl", "fraga nagon", "ansvarig", "ansvarar", "huvudansvarig", "cupansvarig", "arrangor", "arrangerar", "bestammer", "vem bestammer", "bestamma", "chef", "chefen", "basen", "ledning", "ledningen", "styr", "fixar"], answer: () =>
+      `<p>📞 Kontaktperson för cupen är THH:s ${esc(C.contact.role.toLowerCase())} <b>${esc(C.contact.name)}</b> – hör av dig till ${esc(C.contact.name.split(" ")[0])} vid frågor.</p><div class="btn-row"><a class="btn" href="${esc(C.contact.phoneHref)}">${ICON.phone} ${esc(C.contact.phone)}</a><a class="btn ghost" href="mailto:${esc(C.contact.email)}">${ICON.mail} Maila</a></div>` },
     { words: ["toalett", "toaletter", "toa", "wc"], answer: () => `<p>Det finns ingen information om toaletter i appen – fråga någon funktionär i hallen.</p>` },
     { words: ["omkladningsrum", "rum", "omklad"], answer: () =>
       `<ul class="q-list">${clubList().map(({ club }) => `<li>${esc(qClub(club))}: <b>${lockerFor(club) ? "rum " + esc(lockerFor(club)) : "meddelas senare"}</b></li>`).join("")}</ul>` },
