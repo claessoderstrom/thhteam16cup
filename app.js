@@ -439,8 +439,8 @@
   // Prenumerationen skickas till cupens notistjänst (Cloudflare Worker). På iPhone krävs att appen
   // är tillagd på hemskärmen (iOS 16.4+); på Android och dator fungerar det direkt i webbläsaren.
   const PUSH = C.push || null;
-  // iOS-version och webbläsare – instruktionerna för hemskärmen skiljer sig mellan iOS 26 (ny Safari med
-  // •••-knapp) och tidigare versioner (Dela-knappen direkt i verktygsfältet). Safari 26 rapporterar
+  // iOS-version och webbläsare – instruktionerna för hemskärmen skiljer sig: iOS 27+ (menyikonen med tre
+  // streck i adressfältet), iOS 26 (•••-knappen) och tidigare versioner (Dela-knappen i verktygsfältet). Safari 26 rapporterar
   // iOS-versionen som 18_6 i "OS"-delen men rätt version i "Version/26", därför tas det högsta värdet.
   function iosInfo() {
     const ua = navigator.userAgent;
@@ -449,13 +449,14 @@
     const v = (m) => (m ? +m[1] + (+(m[2] || 0)) / 100 : 0);
     const ver = Math.max(other ? 0 : v(ua.match(/Version\/(\d+)(?:\.(\d+))?/)), v(ua.match(/OS (\d+)_(\d+)/)));
     const ipad = /ipad/i.test(ua) || /Macintosh/.test(ua);
-    return { ios, safari: ios && !other, other: ios && other, ver, ipad, modern: ver >= 26, canInstall: !other || ver >= 16.04 };
+    return { ios, safari: ios && !other, other: ios && other, ver, ipad, modern: ver >= 26, v27: ver >= 27, canInstall: !other || ver >= 16.04 };
   }
   // Kort text till notiskortet: hur man hittar "Lägg till på hemskärmen" på just den här telefonen
   function iosShareHint() {
     const i = iosInfo();
     if (i.other && !i.canInstall) return "öppna sidan i <b>Safari</b>, tryck på <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
-    if (i.safari && i.modern) return "tryck på <b>•••</b> nere till höger, sedan <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
+    if (i.safari && i.v27) return "tryck på menyikonen <b>☰</b> i adressfältet, sedan <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
+    if (i.safari && i.modern) return "tryck på <b>•••</b>, sedan <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
     return `tryck på <b>Dela</b>${i.safari ? (i.ipad ? " uppe till höger" : " längst ner") : ""} och välj <b>Lägg till på hemskärmen</b>`;
   }
   const pushEnv = () => {
@@ -1980,6 +1981,7 @@
   const isMobile = isIOS || /android/i.test(ua);
   const shareIcon = `<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`;
   const plusIcon = `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>`;
+  const menuIcon = `<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>`;
   const dotsH = `<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>`;
   const dotsIcon = `<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>`;
 
@@ -2008,8 +2010,12 @@
           <li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> ${i.ipad ? "uppe till höger" : "längst ner på skärmen"}</li>${addStep}<li>Tryck på <b>Lägg till</b> uppe till höger</li>`;
       else if (i.other)
         steps = `<li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> i adressfältet eller i menyn</li>${addStep}<li>Tryck på <b>Lägg till</b></li>`;
-      else if (i.modern) // iOS 26: ny Safari med •••-knapp
-        steps = `<li>Tryck på <b>•••</b> <span class="ico-chip">${dotsH}</span> ${i.ipad ? "uppe till höger" : "nere till höger"} (eller direkt på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> om den syns)</li>
+      else if (i.v27) // iOS 27 och senare: menyikonen (tre streck) i adressfältet – som instruktionen var från början
+        steps = `<li>Tryck på menyikonen <span class="ico-chip">${menuIcon}</span> i adressfältet</li>
+          <li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span></li>${addStep}
+          <li>Låt <b>Öppna som webbapp</b> vara påslaget och tryck på <b>Lägg till</b></li>`;
+      else if (i.modern) // iOS 26: Safari med •••-knapp
+        steps = `<li>Tryck på <b>•••</b> <span class="ico-chip">${dotsH}</span> (eller direkt på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> om den syns)</li>
           <li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span></li>${addStep}
           <li>Låt <b>Öppna som webbapp</b> vara påslaget och tryck på <b>Lägg till</b></li>`;
       else // iOS 18 och tidigare: Dela-knappen i Safaris verktygsfält
