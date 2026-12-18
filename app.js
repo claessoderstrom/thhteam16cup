@@ -439,6 +439,25 @@
   // Prenumerationen skickas till cupens notistjänst (Cloudflare Worker). På iPhone krävs att appen
   // är tillagd på hemskärmen (iOS 16.4+); på Android och dator fungerar det direkt i webbläsaren.
   const PUSH = C.push || null;
+  // iOS-version och webbläsare – instruktionerna för hemskärmen skiljer sig mellan iOS 26 (ny Safari med
+  // •••-knapp) och tidigare versioner (Dela-knappen direkt i verktygsfältet). Safari 26 rapporterar
+  // iOS-versionen som 18_6 i "OS"-delen men rätt version i "Version/26", därför tas det högsta värdet.
+  function iosInfo() {
+    const ua = navigator.userAgent;
+    const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const other = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua); // Chrome, Firefox, Edge, Opera, Google-appen
+    const v = (m) => (m ? +m[1] + (+(m[2] || 0)) / 100 : 0);
+    const ver = Math.max(other ? 0 : v(ua.match(/Version\/(\d+)(?:\.(\d+))?/)), v(ua.match(/OS (\d+)_(\d+)/)));
+    const ipad = /ipad/i.test(ua) || /Macintosh/.test(ua);
+    return { ios, safari: ios && !other, other: ios && other, ver, ipad, modern: ver >= 26, canInstall: !other || ver >= 16.04 };
+  }
+  // Kort text till notiskortet: hur man hittar "Lägg till på hemskärmen" på just den här telefonen
+  function iosShareHint() {
+    const i = iosInfo();
+    if (i.other && !i.canInstall) return "öppna sidan i <b>Safari</b>, tryck på <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
+    if (i.safari && i.modern) return "tryck på <b>•••</b> nere till höger, sedan <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
+    return `tryck på <b>Dela</b>${i.safari ? (i.ipad ? " uppe till höger" : " längst ner") : ""} och välj <b>Lägg till på hemskärmen</b>`;
+  }
   const pushEnv = () => {
     const ua = navigator.userAgent;
     const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -505,7 +524,7 @@
     if (!PUSH) return "";
     let inner;
     if (env.ios && !env.standalone) {
-      inner = `<p style="margin:0">Vill du få en notis när schemat justeras eller när det händer något under dagen? På iPhone lägger du först till appen på hemskärmen: tryck på <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>. Öppna sedan appen därifrån och slå på notiser här.</p>`;
+      inner = `<p style="margin:0">Vill du få en notis när schemat justeras eller när det händer något under dagen? På iPhone lägger du först till appen på hemskärmen: ${iosShareHint()}. Öppna sedan appen därifrån och slå på notiser här.</p>`;
     } else if (!env.supported) {
       if (env.ios) inner = `<p style="margin:0">Notiser kräver iOS 16.4 eller senare. Uppdatera telefonen för att kunna slå på dem.</p>`;
       else return "";
@@ -1961,7 +1980,7 @@
   const isMobile = isIOS || /android/i.test(ua);
   const shareIcon = `<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`;
   const plusIcon = `<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>`;
-  const menuIcon = `<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>`;
+  const dotsH = `<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>`;
   const dotsIcon = `<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>`;
 
   function dismissedRecently() {
@@ -1982,15 +2001,23 @@
       body = `<p>Få cupen som en app på hemskärmen – snabbt att öppna och fungerar även med dålig täckning i hallen.</p>
         <div class="btn-row"><button class="btn" id="install-yes">${plusIcon} Lägg till på hemskärmen</button><button class="btn ghost" id="install-no">Inte nu</button></div>`;
     } else if (isIOS) {
+      const i = iosInfo(), addStep = `<li>Välj <b>Lägg till på hemskärmen</b> <span class="ico-chip">${plusIcon}</span> (scrolla ner i listan${i.modern ? " eller tryck på <b>Visa mer</b>" : ""} om du inte ser det)</li>`;
+      let steps;
+      if (i.other && !i.canInstall) // äldre iOS: bara Safari kan lägga till på hemskärmen
+        steps = `<li>Öppna sidan i <b>Safari</b> (kopiera adressen och klistra in den i Safari)</li>
+          <li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> ${i.ipad ? "uppe till höger" : "längst ner på skärmen"}</li>${addStep}<li>Tryck på <b>Lägg till</b> uppe till höger</li>`;
+      else if (i.other)
+        steps = `<li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> i adressfältet eller i menyn</li>${addStep}<li>Tryck på <b>Lägg till</b></li>`;
+      else if (i.modern) // iOS 26: ny Safari med •••-knapp
+        steps = `<li>Tryck på <b>•••</b> <span class="ico-chip">${dotsH}</span> ${i.ipad ? "uppe till höger" : "nere till höger"} (eller direkt på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> om den syns)</li>
+          <li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span></li>${addStep}
+          <li>Låt <b>Öppna som webbapp</b> vara påslaget och tryck på <b>Lägg till</b></li>`;
+      else // iOS 18 och tidigare: Dela-knappen i Safaris verktygsfält
+        steps = `<li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> ${i.ipad ? "uppe till höger" : "i verktygsfältet längst ner"}${i.ipad ? "" : " (syns inte fältet – tryck längst ner på skärmen)"}</li>${addStep}
+          <li>Tryck på <b>Lägg till</b> uppe till höger</li>`;
       body = `<p>Lägg cupen som en app på hemskärmen – snabbt att öppna och fungerar även med dålig täckning i hallen.</p>
-        <ol class="install-steps">
-          ${/CriOS|FxiOS|EdgiOS/.test(ua)
-            ? `<li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span> i adressfältet eller menyn</li>`
-            : `<li>Tryck på menyikonen <span class="ico-chip">${menuIcon}</span> i adressfältet</li>
-          <li>Tryck på <b>Dela</b> <span class="ico-chip">${shareIcon}</span></li>`}
-          <li>Välj <b>Lägg till på hemskärmen</b> <span class="ico-chip">${plusIcon}</span> (scrolla ner i listan om du inte ser det)</li>
-          <li>Låt <b>Öppna som webbapp</b> vara påslaget och tryck på <b>Lägg till</b></li>
-        </ol>
+        <ol class="install-steps">${steps}</ol>
+        ${i.ver && i.ver < 16.04 ? `<p class="muted" style="font-size:13px;margin:-4px 0 10px">Notiser kräver iOS 16.4 eller senare – appen fungerar ändå.</p>` : ""}
         <div class="btn-row"><button class="btn ghost" id="install-no">Inte nu</button></div>`;
     } else {
       body = `<p>Lägg cupen som en app på hemskärmen – snabbt att öppna och fungerar även med dålig täckning i hallen.</p>
