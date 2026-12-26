@@ -25,85 +25,95 @@
       ]
     },
     {
-      "key": "knivsta1,nykoping1,vallentuna2",
+      "key": "knivsta1,jarna2",
       "ids": [
         "knivsta1",
-        "nykoping1",
-        "vallentuna2"
+        "jarna2"
       ],
-      "start": "12:00",
+      "start": "11:30",
       "icons": {
         "knivsta1": "assets/notify/knivsta-spartans.png",
-        "nykoping1": "assets/notify/nykopings-sk.png",
-        "vallentuna2": "assets/notify/vallentuna-hockey.png"
+        "jarna2": "assets/notify/jarna-sk.png"
       },
       "teams": [
         "Knivsta Spartans",
-        "Nyköpings SK",
-        "Vallentuna Hockey 2"
+        "Järna SK 2"
       ]
     },
     {
-      "key": "jarna2,jarna1,haninge2,viggbyholm2",
+      "key": "vallentuna2,jarna1,haninge2",
       "ids": [
-        "jarna2",
+        "vallentuna2",
         "jarna1",
-        "haninge2",
-        "viggbyholm2"
+        "haninge2"
+      ],
+      "start": "12:00",
+      "icons": {
+        "vallentuna2": "assets/notify/vallentuna-hockey.png",
+        "jarna1": "assets/notify/jarna-sk.png",
+        "haninge2": "assets/notify/haninge-anchors.png"
+      },
+      "teams": [
+        "Vallentuna Hockey 2",
+        "Järna SK 1",
+        "Haninge Anchors 2"
+      ]
+    },
+    {
+      "key": "viggbyholm2,thh3",
+      "ids": [
+        "viggbyholm2",
+        "thh3"
       ],
       "start": "12:25",
       "icons": {
-        "jarna2": "assets/notify/jarna-sk.png",
-        "jarna1": "assets/notify/jarna-sk.png",
-        "haninge2": "assets/notify/haninge-anchors.png",
-        "viggbyholm2": "assets/notify/viggbyholm.png"
+        "viggbyholm2": "assets/notify/viggbyholm.png",
+        "thh3": "assets/notify/thh.png"
       },
       "teams": [
-        "Järna SK 2",
-        "Järna SK 1",
-        "Haninge Anchors 2",
-        "Viggbyholm 2"
+        "Viggbyholm 2",
+        "THH 3"
       ]
     },
     {
-      "key": "thh2,vasby2,foc1",
+      "key": "thh2,vasby2,foc1,haninge1",
       "ids": [
         "thh2",
         "vasby2",
-        "foc1"
+        "foc1",
+        "haninge1"
       ],
       "start": "12:50",
       "icons": {
         "thh2": "assets/notify/thh.png",
         "vasby2": "assets/notify/vasby-hockey.png",
-        "foc1": "assets/notify/foc-farsta.png"
+        "foc1": "assets/notify/foc-farsta.png",
+        "haninge1": "assets/notify/haninge-anchors.png"
       },
       "teams": [
         "THH 2",
         "Väsby Hockey 2",
-        "FOC Farsta"
+        "FOC Farsta",
+        "Haninge Anchors 1"
       ]
     },
     {
-      "key": "dif1,haninge1,jarna3,thh3",
+      "key": "dif1,jarna3,nykoping1",
       "ids": [
         "dif1",
-        "haninge1",
         "jarna3",
-        "thh3"
+        "nykoping1"
       ],
       "start": "13:15",
       "icons": {
         "dif1": "assets/notify/djurgardens-if.png",
-        "haninge1": "assets/notify/haninge-anchors.png",
         "jarna3": "assets/notify/jarna-sk.png",
-        "thh3": "assets/notify/thh.png"
+        "nykoping1": "assets/notify/nykopings-sk.png"
       },
       "teams": [
         "Djurgårdens IF",
-        "Haninge Anchors 1",
         "Järna SK 3",
-        "THH 3"
+        "Nyköpings SK"
       ]
     }
   ],
