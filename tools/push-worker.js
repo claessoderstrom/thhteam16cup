@@ -25,6 +25,9 @@
 // Svar på utskicket matchas mot klubben (avsändaradress eller klubbnamnet i ämnesraden). Mobilnumret
 // plockas ur svarets egen text (inte det citerade mejlet) och sparas i KV under "phone:<klubb>". Det visas
 // bara i funktionärsdelen (kräver admin-nyckeln, som ligger i den krypterade funktionärsfilen).
+//
+// Anmälningslistan i SharePoint ("THH Cup") läses direkt när funktionärssidan hämtar /phones: kontaktperson,
+// mejl, mobil, antal och allergier per klubb. Behörighet: Sites.Selected (bara läsa, bara den sajten).
 
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -264,6 +267,46 @@ async function pollReplies(env) {
   return { checked: ((list && list.value) || []).length, saved: out };
 }
 
+// ---------- Anmälningslistan i SharePoint ----------
+const SP_SITE = "thhteam16.sharepoint.com:/sites/TyresHanvikenHockey", SP_LIST = "THH Cup";
+// Listans klubbnamn skrivs fritt – känn igen klubben på ett ord i namnet (normaliserat med clubKey)
+const SP_CLUBS = [["vasby", "Väsby Hockey"], ["vallentuna", "Vallentuna Hockey"], ["foc", "FOC Farsta"], ["farsta", "FOC Farsta"],
+  ["djurgard", "Djurgårdens IF"], ["haninge", "Haninge Anchors"], ["viggby", "Viggbyholm"], ["jarna", "Järna SK"], ["knivsta", "Knivsta Spartans"],
+  ["nykoping", "Nyköpings SK"], ["thh", "THH"], ["hanviken", "THH"]];
+export function parseSignups(items) {
+  const clubs = {}, str = (v) => (v == null ? "" : String(v).trim()), n = (v) => (/^\d{1,3}$/.test(str(v)) ? +str(v) : null);
+  for (const it of items || []) {
+    const f = it.fields || {}, key = clubKey(f.Title), hit = SP_CLUBS.find(([w]) => key.includes(w));
+    if (!hit || clubs[hit[1]]) continue;
+    const mail = f.Mail && typeof f.Mail === "object" ? f.Mail.Url || f.Mail.Description : f.Mail;
+    const email = normEmail(str(mail).replace(/^mailto:/i, "").split("?")[0]);
+    const row = { contact: str(f.Kontakt), email: /^[^\s@]+@[^\s@]+$/.test(email) ? email : "", phone: f.Mobil ? findMobile(f.Mobil) || str(f.Mobil).slice(0, 30) : "",
+      players: n(f.Antalspelare), leaders: n(f.Antalledare), allergies: str(f.Eventuellaallergier) };
+    clubs[hit[1]] = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== "" && v != null));
+  }
+  return clubs;
+}
+// Läser listan direkt. Går det inte används senast lästa kontaktuppgifter (allergier sparas aldrig i KV).
+async function readSignups(env) {
+  if (!mailReady(env)) return null;
+  try {
+    const headers = { Authorization: "Bearer " + (await graphToken(env)) };
+    const items = []; let url = `https://graph.microsoft.com/v1.0/sites/${SP_SITE}:/lists/${encodeURIComponent(SP_LIST)}/items?$expand=fields&$top=100`;
+    while (url && items.length < 500) {
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error("SharePoint " + r.status);
+      const j = await r.json(); items.push(...(j.value || [])); url = j["@odata.nextLink"];
+    }
+    const clubs = parseSignups(items);
+    const keep = JSON.stringify(Object.fromEntries(Object.entries(clubs).map(([c, { allergies, ...x }]) => [c, x])));
+    if ((await env.SUBS.get("sp:clubs")) !== keep) await env.SUBS.put("sp:clubs", keep, { expirationTtl: 60 * 60 * 24 * 45 });
+    return { ok: true, clubs };
+  } catch (e) {
+    console.log("sharepoint", e && e.message);
+    return { ok: false, clubs: (await env.SUBS.get("sp:clubs", "json")) || {} };
+  }
+}
+
 export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(runLunch(env, new Date(ev.scheduledTime)).catch((e) => console.log("lunch", e && e.message)));
@@ -352,7 +395,7 @@ export default {
         const rows = []; let cursor;
         do { const l = await env.SUBS.list({ prefix: "phone:", cursor }); for (const k of l.keys) { const v = await env.SUBS.get(k.name, "json"); if (v) rows.push(v); } cursor = l.list_complete ? null : l.cursor; } while (cursor);
         const camp = await env.SUBS.get("mail:camp", "json");
-        return json(req, { phones: rows, sentTo: camp ? camp.to.length : 0, since: camp ? camp.since : null, lastPoll: await env.SUBS.get("mail:lastpoll") });
+        return json(req, { list: await readSignups(env), phones: rows, sentTo: camp ? camp.to.length : 0, since: camp ? camp.since : null, lastPoll: await env.SUBS.get("mail:lastpoll") });
       }
       if (req.method === "POST" && path === "/phones") {
         const b = await req.json();
