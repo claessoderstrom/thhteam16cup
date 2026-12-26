@@ -104,6 +104,11 @@ window.CUP = {
     "Knivsta Spartans": 10,
     "Nyköpings SK": 10,
   },
+  // Antal för klubbar som ännu inte ligger i den krypterade funktionärsfilen (används bara på funktionärssidan).
+  // Finns klubben i funk.enc.json gäller den i stället.
+  clubCounts: {
+    "Nyköpings SK": { players: 10, leaders: 2 },
+  },
   // Omklädningsrum efter storlek: 10 & 9 störst, sedan 7 & 8, 4 & 5, minst 3 & 6. Största klubbarna i största rummen.
   lockerRooms: {
     "THH": "10",

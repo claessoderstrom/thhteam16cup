@@ -1357,7 +1357,7 @@
     const num = (n) => (n == null || n === "" ? null : +n);
     const clubs = clubList();
     const clubOf = (id) => team(id).club;
-    const cd = (club) => (D.clubs || {})[club] || {};
+    const cd = (club) => ({ ...(C.clubCounts || {})[club], ...(D.clubs || {})[club] });
     const cname = (club) => (club === "THH" ? "Tyresö Hanviken Hockey" : club);
     // Klubbens antal fördelas jämnt på klubbens lag (resten på de första lagen).
     const perTeam = (id, k) => {
