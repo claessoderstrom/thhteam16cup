@@ -220,7 +220,7 @@
   // Färgen överst på omgångskortet: gruppens färg om alla visade matcher är i samma grupp, annars neutral.
   const roundGroupClass = (games) => { const g = [...new Set(games.map((x) => x[1]))]; return g.length === 1 ? g[0] : "mix"; };
   function roundCard(r, extra = "") {
-    const len = r.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
+    const len = C.groups[r.games[0][1]].length;
     return `<div class="card round ${roundGroupClass(r.games)}">
       <div class="round-head"><span>Omgång ${r.no} · ${len}</span>${extra}</div>
       <div class="games">${r.games.map((g) => gameCard({ round: r, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div>
@@ -695,7 +695,7 @@
         const games = e.games.filter(gameMatch);
         if (!games.length) continue;
         shown++;
-        const len = e.games[0][1] === "C" ? "2 × 12 min" : "2 × 8 min";
+        const len = C.groups[e.games[0][1]].length;
         html += `<div class="slot round-slot" id="r${e.no}" ${attrs(e)}><div class="slot-time">${origTime(e)}<b>${e.start}</b><small>${e.end}</small></div>
           <div class="card round ${roundGroupClass(games)}"><div class="round-head"><span>Omgång ${e.no} · ${len}</span><span class="pill"></span></div>
           <div class="games">${games.map((g) => gameCard({ round: e, plan: g[0], group: g[1], home: g[2], away: g[3] })).join("")}</div></div></div>`;
@@ -821,12 +821,12 @@
   }
   function viewGroups() {
     app.innerHTML = `<h2 class="section-title">Gruppindelning</h2>
-      <div class="grid grid-3">${Object.keys(C.groups).map((g) => {
+      <div class="grid grid-2">${Object.keys(C.groups).map((g) => {
         const ids = Object.keys(C.teams).filter((id) => team(id).group === g);
         const n = allGames.filter((x) => x.group === g).length;
         const fmt = n === ids.length * (ids.length - 1) / 2 ? "alla möter alla" : `${typicalGames(ids)} matcher per lag`;
         return `<div class="card group-card"><h3>${esc(C.groups[g].name)} <span class="tag ${g}">${g}</span></h3>
-          <p class="muted" style="margin:-4px 0 12px;font-size:13.5px">${ids.length} lag · ${n} matcher · ${g === "C" ? "2 × 12 min" : "2 × 8 min"} · ${fmt}</p>
+          <p class="muted" style="margin:-4px 0 12px;font-size:13.5px">${ids.length} lag · ${n} matcher · ${C.groups[g].length} · ${fmt}</p>
           <div class="team-list">${ids.map((id) => `<div class="team-item">${teamRow(id)}</div>`).join("")}</div></div>`;
       }).join("")}</div>`;
   }
@@ -867,7 +867,7 @@
           <small class="muted cal-note">Med påminnelse 30 min före varje match. Om schemat justeras under dagen visas de nya tiderna i appen – kalendern visar ursprungliga tider.</small>
         </div>
       </section>
-      <section><h2 class="section-title">Matcher <small>${games.length} st · ${t.group === "C" ? "2 × 12 min" : "2 × 8 min"}</small></h2>
+      <section><h2 class="section-title">Matcher <small>${games.length} st · ${C.groups[t.group].length}</small></h2>
         <div class="grid">${items.map((i) => i.html).join("")}</div></section>
       <section><h2 class="section-title">Motståndare</h2>
         <div class="grid grid-3">${opponents.map((o) => `<div class="team-item">${teamRow(o)}</div>`).join("")}</div></section>
@@ -906,7 +906,7 @@
 
       ${Object.keys(C.groups).map((grp) => {
         const ids = Object.keys(C.teams).filter((id) => team(id).group === grp);
-        return `<section class="card info-card"><h3><span class="tag ${grp}">${esc(C.groups[grp].short)}</span> ${esc(C.groups[grp].level)}</h3>
+        return `<section class="card info-card"><h3><span class="tag ${grp}">${esc(C.groups[grp].short)}</span></h3>
           <div class="jplan">${ids.map((id) => {
             const gs = gamesFor(id);
             return `<a class="jplan-row${favs.includes(id) ? " mine" : ""}" href="#lag/${id}">
@@ -978,7 +978,7 @@
   const MSG_PH = {
     info: "T.ex. Glöm inte att ta med allt från omklädningsrummen innan ni går hem.",
     viktigt: "T.ex. Spelet på plan 2 är tillfälligt stoppat – mer information kommer.",
-    puck: "T.ex. Puckkastningen börjar kl 14:57 – glöm inte att köpa puckar!",
+    puck: "T.ex. Puckkastningen börjar kl 15:13 – glöm inte att köpa puckar!",
   };
   const lvl = (m) => MSG_LEVELS[m.level] || MSG_LEVELS.info;
   const msgLabel = (m) => lvl(m).label;
