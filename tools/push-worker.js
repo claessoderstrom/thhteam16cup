@@ -27,7 +27,8 @@
 // bara i funktionärsdelen (kräver admin-nyckeln, som ligger i den krypterade funktionärsfilen).
 //
 // Anmälningslistan i SharePoint ("THH Cup") läses direkt när funktionärssidan hämtar /phones: kontaktperson,
-// mejl, mobil, antal och allergier per klubb. Behörighet: Sites.Selected (bara läsa, bara den sajten).
+// mejl, mobil, antal och allergier per klubb. Mobilnummer från nya mejlsvar skrivs in i kolumnen Mobil om den är
+// tom (ett ifyllt nummer skrivs aldrig över). Behörighet: Sites.Selected med rollen write på just den sajten.
 
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -261,8 +262,13 @@ async function pollReplies(env) {
     const row = { club: rec.club, name: rec.name, email: rec.email, phone: phone || null, from, fromName: (m.from && m.from.emailAddress && m.from.emailAddress.name) || "",
       at: m.receivedDateTime, snippet: phone ? "" : text.slice(0, 300), source: "mail" };
     await env.SUBS.put(key, JSON.stringify(row));
+    if (phone) {
+      const pending = (await env.SUBS.get("sp:pending", "json")) || [];
+      if (!pending.includes(rec.club)) await env.SUBS.put("sp:pending", JSON.stringify(pending.concat(rec.club)));
+    }
     out.push({ club: rec.club, phone: !!phone });
   }
+  await fillMobiles(env, token).catch((e) => console.log("sharepoint", e && e.message));
   await env.SUBS.put("mail:lastpoll", new Date().toISOString());
   return { checked: ((list && list.value) || []).length, saved: out };
 }
@@ -286,17 +292,37 @@ export function parseSignups(items) {
   }
   return clubs;
 }
+const SP_ITEMS = `https://graph.microsoft.com/v1.0/sites/${SP_SITE}:/lists/${encodeURIComponent(SP_LIST)}/items`;
+async function signupItems(token) {
+  const items = []; let url = SP_ITEMS + "?$expand=fields&$top=100";
+  while (url && items.length < 500) {
+    const r = await fetch(url, { headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error("SharePoint " + r.status);
+    const j = await r.json(); items.push(...(j.value || [])); url = j["@odata.nextLink"];
+  }
+  return items;
+}
+// Skriver in väntande mobilnummer (sp:pending = klubbar) i listan. Det som misslyckas ligger kvar till nästa gång.
+async function fillMobiles(env, token) {
+  const pending = (await env.SUBS.get("sp:pending", "json")) || [];
+  if (!pending.length) return;
+  const items = await signupItems(token), left = [];
+  for (const club of pending) {
+    try {
+      const it = items.find((x) => parseSignups([x])[club]), rec = await env.SUBS.get("phone:" + clubKey(club), "json");
+      if (!it) { left.push(club); continue; }
+      if (!rec || !rec.phone || String(it.fields.Mobil || "").trim()) continue;
+      const r = await fetch(`${SP_ITEMS}/${it.id}/fields`, { method: "PATCH", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ Mobil: rec.phone }) });
+      if (!r.ok) throw new Error("SharePoint PATCH " + r.status);
+    } catch (e) { console.log("mobil", e && e.message); left.push(club); }
+  }
+  if (left.length !== pending.length) await env.SUBS.put("sp:pending", JSON.stringify(left));
+}
 // Läser listan direkt. Går det inte används senast lästa kontaktuppgifter (allergier sparas aldrig i KV).
 async function readSignups(env) {
   if (!mailReady(env)) return null;
   try {
-    const headers = { Authorization: "Bearer " + (await graphToken(env)) };
-    const items = []; let url = `https://graph.microsoft.com/v1.0/sites/${SP_SITE}:/lists/${encodeURIComponent(SP_LIST)}/items?$expand=fields&$top=100`;
-    while (url && items.length < 500) {
-      const r = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
-      if (!r.ok) throw new Error("SharePoint " + r.status);
-      const j = await r.json(); items.push(...(j.value || [])); url = j["@odata.nextLink"];
-    }
+    const items = await signupItems(await graphToken(env));
     const clubs = parseSignups(items);
     const keep = JSON.stringify(Object.fromEntries(Object.entries(clubs).map(([c, { allergies, ...x }]) => [c, x])));
     if ((await env.SUBS.get("sp:clubs")) !== keep) await env.SUBS.put("sp:clubs", keep, { expirationTtl: 60 * 60 * 24 * 45 });
