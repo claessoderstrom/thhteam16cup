@@ -164,6 +164,7 @@ window.CUP = {
     "FOC Farsta": ["#0d2844", "#c8202f"],
     "Järna SK": ["#9b1111", "#17181c"],
     "Knivsta Spartans": ["#17181c", "#a5865c"],
+    "Nyköpings SK": ["#970808", "#17181c"],
   },
   // Större logga där det finns plats (dörrskyltar)
   clubLogosLarge: {
@@ -179,6 +180,7 @@ window.CUP = {
     "FOC Farsta": "assets/clubs/foc.png",
     "Järna SK": "assets/clubs/jarna.png",
     "Knivsta Spartans": "assets/clubs/knivsta.png",
+    "Nyköpings SK": "assets/clubs/nykoping.png",
   },
 
   // id: { club, team, group }
