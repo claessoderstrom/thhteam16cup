@@ -140,6 +140,8 @@
   // under dagen, och i första hand spelar lagen i sin primära tröja.
   const JERSEY_HEX = { "Röd": "#c8102e", "Vit": "#ffffff", "Gul": "#f6c700", "Grön": "#15803d", "Lila": "#7e3fa6",
     "Blå": "#1d4ed8", "Svart": "#1a1a1a", "Orange": "#ea6a12", "Grå": "#8a929c", "Mörkgrå": "#3c4248", "Ljusblå": "#5aa9e6" };
+  // Svart och mörkgrått är för lika på isen och räknas som krock.
+  const clash = (x, y) => x === y || [x, y].every((c) => c === "Svart" || c === "Mörkgrå");
   const jerseysOf = (id) => (C.jerseys || {})[team(id).club] || null;
   const JERSEY = (function plan() {
     const out = {}; // "omgång|lag" -> { color, alt, change }
@@ -172,7 +174,7 @@
         const id = ids[i];
         for (const o of opts[id]) {
           A[id] = o;
-          if (mine[id].every((g) => { const x = colorAt(g.home, g), y = colorAt(g.away, g); return !x || !y || x !== y; })) rec(i + 1, cost + o.cost);
+          if (mine[id].every((g) => { const x = colorAt(g.home, g), y = colorAt(g.away, g); return !x || !y || !clash(x, y); })) rec(i + 1, cost + o.cost);
           delete A[id];
         }
       })(0, 0);
@@ -1682,6 +1684,7 @@
     "Väsby Hockey": ["vasby"], "Vallentuna Hockey": ["vallentuna"], "FOC Farsta": ["foc", "farsta"],
     "Djurgårdens IF": ["djurgarden", "djurgardens", "dif", "djurgaarden"], "Haninge Anchors": ["haninge", "anchors"],
     "Viggbyholm": ["viggbyholm", "viggby"], "Järna SK": ["jarna"], "Knivsta Spartans": ["knivsta", "spartans"],
+    "Nyköpings SK": ["nykoping", "nykopings", "nsk"],
   };
   const qClub = (club) => (club === "THH" ? "Tyresö Hanviken Hockey" : club);
   const hasWord = (q, w) => (" " + q + " ").includes(" " + w + " ") || (w.length >= 5 && q.includes(w));

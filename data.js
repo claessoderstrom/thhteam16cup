@@ -134,6 +134,7 @@ window.CUP = {
     "Viggbyholm": ["Röd", "Vit"],
     "Väsby Hockey": ["Grön", "Vit"],
     "Knivsta Spartans": ["Mörkgrå", "Vit"],
+    "Nyköpings SK": ["Svart", "Vit"],
   },
 
   rules: [
