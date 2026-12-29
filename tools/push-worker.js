@@ -278,7 +278,7 @@ const SP_SITE = "thhteam16.sharepoint.com:/sites/TyresHanvikenHockey", SP_LIST =
 // Listans klubbnamn skrivs fritt – känn igen klubben på ett ord i namnet (normaliserat med clubKey)
 const SP_CLUBS = [["vasby", "Väsby Hockey"], ["vallentuna", "Vallentuna Hockey"], ["foc", "FOC Farsta"], ["farsta", "FOC Farsta"],
   ["djurgard", "Djurgårdens IF"], ["haninge", "Haninge Anchors"], ["viggby", "Viggbyholm"], ["jarna", "Järna SK"], ["knivsta", "Knivsta Spartans"],
-  ["nykoping", "Nyköpings SK"], ["thh", "THH"], ["hanviken", "THH"]];
+  ["nykoping", "Nyköpings SK"], ["alta", "Älta IF"], ["thh", "THH"], ["hanviken", "THH"]];
 export function parseSignups(items) {
   const clubs = {}, str = (v) => (v == null ? "" : String(v).trim()), n = (v) => (/^\d{1,3}$/.test(str(v)) ? +str(v) : null);
   for (const it of items || []) {

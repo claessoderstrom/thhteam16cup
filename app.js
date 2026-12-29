@@ -103,10 +103,19 @@
   const lunchNote = (next) => (next ? `nästa match ${next}` : "klara för dagen");
   const puckEvent = C.schedule.find((e) => e.type === "puck");
   const lockerFor = (club) => ((C.lockerRooms || {})[club] || null);
+  // Klubbar som bara har rummet en del av dagen: "till 13:15" / "från 13:20"
+  function lockerTime(club) {
+    const t = (C.lockerTimes || {})[club];
+    return t ? [t.from && `från ${t.from}`, t.until && `till ${t.until}`].filter(Boolean).join(" ") : "";
+  }
+  const lockerText = (club) => (lockerFor(club) ? lockerFor(club) + (lockerTime(club) ? ` (${lockerTime(club)})` : "") : null);
+  const inSameRoom = (club) => Object.keys(C.lockerRooms || {}).filter((c) => c !== club && lockerFor(club) && C.lockerRooms[c] === lockerFor(club));
+  // Delar rummet samtidigt (inte klubbar som avlöser varandra)
+  const roomMates = (club) => (lockerTime(club) ? [] : inSameRoom(club).filter((c) => !lockerTime(c)));
   function lockerBadge(club, big) {
     const nr = lockerFor(club);
     return nr
-      ? `<span class="locker${big ? " big" : ""}" title="Omklädningsrum">${ICON.door}<span>Omklädningsrum</span><b>${esc(nr)}</b></span>`
+      ? `<span class="locker${big ? " big" : ""}" title="Omklädningsrum">${ICON.door}<span>Omklädningsrum</span><b>${esc(nr)}</b>${lockerTime(club) ? `<small>${esc(lockerTime(club))}</small>` : ""}</span>`
       : `<span class="locker tbd${big ? " big" : ""}" title="Omklädningsrum">${ICON.door}<span>Omklädningsrum</span><b>Meddelas senare</b></span>`;
   }
 
@@ -598,7 +607,7 @@
           const nextG = gamesFor(id).find((g) => evEnd(g.round) > st.min);
           return `<a class="card team-item" href="#lag/${id}" style="padding:14px">${avatar(id)}<span class="name">${esc(teamName(id))}
             <small>${nextG ? `${toMin(nextG.round.start) <= st.min ? "Spelar nu" : "Nästa match"} ${nextG.round.start} · Plan ${nextG.plan} mot ${esc(teamName(nextG.home === id ? nextG.away : nextG.home))}` : "Alla matcher spelade"}</small>
-            <small>Omklädningsrum: ${esc(lockerFor(team(id).club) || "meddelas senare")}</small></span>
+            <small>Omklädningsrum: ${esc(lockerText(team(id).club) || "meddelas senare")}</small></span>
             <span class="tag ${team(id).group}">${C.groups[team(id).group].short}</span></a>`;
         }).join("")}</div>`
       : `<div class="card" style="padding:16px">
@@ -813,20 +822,22 @@
   // "Alla möter alla" stämmer inte för en grupp med fler lag än det finns matcher till (t.ex. 7 lag, max 5 matcher).
   const typicalGames = (ids) => { const c = {}; ids.forEach((id) => { const n = gamesFor(id).length; c[n] = (c[n] || 0) + 1; });
     return +Object.keys(c).sort((a, b) => c[b] - c[a] || b - a)[0]; };
+  const gamesPerTeam = (ids) => { const n = typicalGames(ids), other = ids.filter((id) => gamesFor(id).length !== n);
+    return `${n} matcher per lag${other.length ? ` (${other.map((id) => `${teamName(id)} spelar ${gamesFor(id).length}`).join(", ")})` : ""}`; };
   function groupFormat() {
     const parts = Object.keys(C.groups).map((g) => {
       const ids = Object.keys(C.teams).filter((id) => team(id).group === g), n = allGames.filter((x) => x.group === g).length;
       if (n === ids.length * (ids.length - 1) / 2) return null;
-      return `${C.groups[g].short} (${ids.length} lag): ${typicalGames(ids)} matcher per lag`;
+      return `${C.groups[g].short} (${ids.length} lag): ${gamesPerTeam(ids)}`;
     }).filter(Boolean);
     return parts.length ? `Alla möter alla i sin grupp, utom ${parts.join("; ")}` : "Alla möter alla i sin grupp";
   }
   function viewGroups() {
     app.innerHTML = `<h2 class="section-title">Gruppindelning</h2>
-      <div class="grid grid-2">${Object.keys(C.groups).map((g) => {
+      <div class="grid grid-3">${Object.keys(C.groups).map((g) => {
         const ids = Object.keys(C.teams).filter((id) => team(id).group === g);
         const n = allGames.filter((x) => x.group === g).length;
-        const fmt = n === ids.length * (ids.length - 1) / 2 ? "alla möter alla" : `${typicalGames(ids)} matcher per lag`;
+        const fmt = n === ids.length * (ids.length - 1) / 2 ? "alla möter alla" : gamesPerTeam(ids);
         return `<div class="card group-card"><h3>${esc(C.groups[g].name)} <span class="tag ${g}">${g}</span></h3>
           <p class="muted" style="margin:-4px 0 12px;font-size:13.5px">${ids.length} lag · ${n} matcher · ${C.groups[g].length} · ${fmt}</p>
           <div class="team-list">${ids.map((id) => `<div class="team-item">${teamRow(id)}</div>`).join("")}</div></div>`;
@@ -1528,7 +1539,7 @@
     const logo = (C.clubLogosLarge || {})[club] || (C.clubLogos || {})[club];
     const wide = !!(C.clubLogosLarge || {})[club];
     const name = club === "THH" ? "Tyresö Hanviken Hockey" : club;
-    const mates = room ? Object.keys(C.lockerRooms || {}).filter((c) => c !== club && C.lockerRooms[c] === room) : [];
+    const mates = roomMates(club), after = (C.lockerTimes || {})[club] && C.lockerTimes[club].until ? inSameRoom(club) : [];
     const listNames = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " och " + a[a.length - 1] : a[0]);
     const rink = `<svg class="door-ice" viewBox="0 0 297 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <rect width="297" height="210" fill="#f3f7fb"/>
@@ -1547,7 +1558,7 @@
           <p class="door-kicker">Omklädningsrum</p>
           <h1>${esc(name)}</h1>
           <div class="door-teams">${ids.map((id) => `<span class="door-team">${ids.length > 1 ? esc(team(id).team) : "Lag"} · ${esc(C.groups[team(id).group].short)}</span>`).join("")}</div>
-          <p class="door-welcome">${mates.length ? `Ni delar rummet med ${esc(listNames(mates))} – välkomna till Fontanahallen och lycka till idag! 🏒` : "Välkomna till Fontanahallen – lycka till idag! 🏒"}</p>
+          <p class="door-welcome">${mates.length ? `Ni delar rummet med ${esc(listNames(mates))} – välkomna till Fontanahallen och lycka till idag! 🏒` : lockerTime(club) ? `Rummet är ert ${esc(lockerTime(club))}${after.length ? `, sedan tar ${esc(listNames(after))} över` : ""}. Välkomna till Fontanahallen – lycka till idag! 🏒` : "Välkomna till Fontanahallen – lycka till idag! 🏒"}</p>
         </div>
         <div class="door-side">
           <div class="door-room"><span>Rum</span><b>${esc(room || "–")}</b></div>
@@ -1659,7 +1670,7 @@
       ${C.jerseys ? `<a class="card jersey-link" href="#trojor">${shirtSvg("Röd")}${shirtSvg("Vit")}<span><b>Tröjfärger</b><small>Vilken tröja varje lag har i varje match – och vilka lag som byter</small></span><span class="go">›</span></a>` : ""}
       <div class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
         <div class="locker-list">${clubList().map(({ club, ids }) => `<div class="team-item">${avatar(ids[0])}
-          <span class="name">${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</span>${lockerFor(club) ? `<span class="locker-nr">${esc(lockerFor(club))}</span>` : `<span class="locker-nr tbd">Meddelas senare</span>`}</div>`).join("")}</div></div>
+          <span class="name">${esc(club === "THH" ? "Tyresö Hanviken Hockey" : club)}</span>${lockerFor(club) ? `<span class="locker-nr">${esc(lockerText(club))}</span>` : `<span class="locker-nr tbd">Meddelas senare</span>`}</div>`).join("")}</div></div>
       <section class="card info-card share-card"><h3>${ICON.target} Dela appen</h3>
         <div class="share-row"><div class="share-qr" data-qr="${esc(appUrl())}"></div>
           <div><p style="margin:0 0 10px">Låt andra skanna QR-koden med mobilkameran, eller dela länken.</p>
@@ -1692,6 +1703,7 @@
     "Djurgårdens IF": ["djurgarden", "djurgardens", "dif", "djurgaarden"], "Haninge Anchors": ["haninge", "anchors"],
     "Viggbyholm": ["viggbyholm", "viggby"], "Järna SK": ["jarna"], "Knivsta Spartans": ["knivsta", "spartans"],
     "Nyköpings SK": ["nykoping", "nykopings", "nsk"],
+    "Älta IF": ["alta"],
   };
   const qClub = (club) => (club === "THH" ? "Tyresö Hanviken Hockey" : club);
   const hasWord = (q, w) => (" " + q + " ").includes(" " + w + " ") || (w.length >= 5 && q.includes(w));
@@ -1726,8 +1738,8 @@
       const l = lunchFor(id);
       return l ? `<p>🍽️ <b>${teamLink(id)}</b> äter lunch <b>kl ${l.start}</b> i föreningslokalen (ca 25 min) – ${esc(lunchNote(l.next))}.</p>` : `<p>${teamLink(id)} har ingen lunchtid i schemat.</p>`; } },
     { key: "locker", words: ["omkladningsrum", "omkladningsrummet", "rum", "rummet", "omklad", "byta om", "omkladning"], answer: (id) => {
-      const r = lockerFor(team(id).club), shared = r && Object.entries(C.lockerRooms).filter(([c, n]) => n === r && c !== team(id).club).map(([c]) => qClub(c));
-      return r ? `<p>🚪 <b>${teamLink(id)}</b> har <b>omklädningsrum ${esc(r)}</b>${shared.length ? ` (delar med ${esc(listJoin(shared))})` : ""}.</p>` : `<p>Omklädningsrum för ${teamLink(id)} meddelas senare.</p>`; } },
+      const r = lockerFor(team(id).club), shared = roomMates(team(id).club).map(qClub);
+      return r ? `<p>🚪 <b>${teamLink(id)}</b> har <b>omklädningsrum ${esc(lockerText(team(id).club))}</b>${shared.length ? ` (delar med ${esc(listJoin(shared))})` : ""}.</p>` : `<p>Omklädningsrum för ${teamLink(id)} meddelas senare.</p>`; } },
     { key: "group", words: ["grupp", "gruppen", "motstandare", "moter", "mota", "niva"], answer: (id) => {
       const opp = [...new Set(gamesFor(id).map((g) => (g.home === id ? g.away : g.home)))];
       return `<p><b>${teamLink(id)}</b> spelar i <a href="#grupper">${esc(C.groups[team(id).group].name)}</a> och möter ${listJoin(opp.map(teamLink))}.</p>`; } },
@@ -1787,7 +1799,7 @@
       `<p>📞 Kontaktperson för cupen är THH:s ${esc(C.contact.role.toLowerCase())} <b>${esc(C.contact.name)}</b> – hör av dig till ${esc(C.contact.name.split(" ")[0])} vid frågor.</p><div class="btn-row"><a class="btn" href="${esc(C.contact.phoneHref)}">${ICON.phone} ${esc(C.contact.phone)}</a><a class="btn ghost" href="mailto:${esc(C.contact.email)}">${ICON.mail} Maila</a></div>` },
     { words: ["toalett", "toaletter", "toa", "wc"], answer: () => `<p>Det finns ingen information om toaletter i appen – fråga någon funktionär i hallen.</p>` },
     { words: ["omkladningsrum", "rum", "omklad"], answer: () =>
-      `<ul class="q-list">${clubList().map(({ club }) => `<li>${esc(qClub(club))}: <b>${lockerFor(club) ? "rum " + esc(lockerFor(club)) : "meddelas senare"}</b></li>`).join("")}</ul>` },
+      `<ul class="q-list">${clubList().map(({ club }) => `<li>${esc(qClub(club))}: <b>${lockerFor(club) ? "rum " + esc(lockerText(club)) : "meddelas senare"}</b></li>`).join("")}</ul>` },
     { words: ["troja", "trojor", "farg", "stall"], answer: () => `<p>Varje lags tröja i varje match finns på <a href="#trojor">tröjsidan</a>. Skriv lagets namn, t.ex. ”vilken tröja har ${esc(teamName(Object.keys(C.teams)[0]))}”.</p>` },
     { words: ["grupp", "grupper", "lag", "vilka lag", "deltar"], answer: () => `<p>${Object.keys(C.teams).length} lag i ${Object.keys(C.groups).length} grupper – se <a href="#grupper">Grupper</a>.</p>` },
     { words: ["notis", "notiser", "pushnotis", "aviseringar"], answer: () => `<p>🔔 Slå på notiser under <a href="#info">Info</a>. Följer du ett lag med ★ får du en notis 10 min före lagets matcher och när det är dags för lunch.</p>` },
