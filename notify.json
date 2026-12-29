@@ -3,24 +3,21 @@
   "lead": 5,
   "lunch": [
     {
-      "key": "nykoping1,jarna2,thh1,haninge2",
+      "key": "nykoping1,jarna2,haninge2",
       "ids": [
         "nykoping1",
         "jarna2",
-        "thh1",
         "haninge2"
       ],
       "start": "11:10",
       "icons": {
         "nykoping1": "assets/notify/nykopings-sk.png",
         "jarna2": "assets/notify/jarna-sk.png",
-        "thh1": "assets/notify/thh.png",
         "haninge2": "assets/notify/haninge-anchors.png"
       },
       "teams": [
         "Nyköpings SK",
         "Järna SK 2",
-        "THH 1",
         "Haninge Anchors 2"
       ]
     },
@@ -91,21 +88,24 @@
       ]
     },
     {
-      "key": "vallentuna2,dif1,jarna1",
+      "key": "vallentuna2,dif1,thh1,jarna1",
       "ids": [
         "vallentuna2",
         "dif1",
+        "thh1",
         "jarna1"
       ],
       "start": "13:45",
       "icons": {
         "vallentuna2": "assets/notify/vallentuna-hockey.png",
         "dif1": "assets/notify/djurgardens-if.png",
+        "thh1": "assets/notify/thh.png",
         "jarna1": "assets/notify/jarna-sk.png"
       },
       "teams": [
         "Vallentuna Hockey 2",
         "Djurgårdens IF",
+        "THH 1",
         "Järna SK 1"
       ]
     }
@@ -351,7 +351,12 @@
       "games": [
         {
           "plan": 1,
-          "home": "vasby2",
+          "home": "foc1",
+          "away": "vasby2"
+        },
+        {
+          "plan": 2,
+          "home": "jarna2",
           "away": "viggbyholm1"
         }
       ]
@@ -364,13 +369,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "foc1",
-          "away": "vallentuna1"
+          "home": "dif1",
+          "away": "haninge1"
         },
         {
           "plan": 2,
-          "home": "haninge1",
-          "away": "thh1"
+          "home": "jarna3",
+          "away": "vallentuna1"
         }
       ]
     },
@@ -382,13 +387,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "jarna3",
-          "away": "vasby2"
+          "home": "vasby2",
+          "away": "jarna2"
         },
         {
           "plan": 2,
-          "home": "dif1",
-          "away": "viggbyholm1"
+          "home": "viggbyholm1",
+          "away": "foc1"
         }
       ]
     },
@@ -400,13 +405,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "foc1",
-          "away": "haninge1"
+          "home": "dif1",
+          "away": "jarna3"
         },
         {
           "plan": 2,
-          "home": "jarna2",
-          "away": "thh1"
+          "home": "haninge1",
+          "away": "vallentuna1"
         }
       ]
     },
@@ -418,13 +423,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "vallentuna1",
-          "away": "dif1"
+          "home": "vasby2",
+          "away": "viggbyholm1"
         },
         {
           "plan": 2,
-          "home": "viggbyholm1",
-          "away": "jarna3"
+          "home": "thh1",
+          "away": "foc1"
         }
       ]
     },
@@ -436,13 +441,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "jarna2",
-          "away": "foc1"
+          "home": "vallentuna1",
+          "away": "dif1"
         },
         {
           "plan": 2,
-          "home": "thh1",
-          "away": "vasby2"
+          "home": "haninge1",
+          "away": "jarna2"
         }
       ]
     },
@@ -455,12 +460,12 @@
         {
           "plan": 1,
           "home": "jarna3",
-          "away": "vallentuna1"
+          "away": "viggbyholm1"
         },
         {
           "plan": 2,
-          "home": "dif1",
-          "away": "haninge1"
+          "home": "thh1",
+          "away": "vasby2"
         }
       ]
     },
@@ -472,13 +477,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "viggbyholm1",
-          "away": "jarna2"
+          "home": "jarna2",
+          "away": "vallentuna1"
         },
         {
           "plan": 2,
-          "home": "thh1",
-          "away": "foc1"
+          "home": "foc1",
+          "away": "dif1"
         }
       ]
     },
@@ -490,13 +495,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "vasby2",
-          "away": "dif1"
+          "home": "viggbyholm1",
+          "away": "haninge1"
         },
         {
           "plan": 2,
-          "home": "haninge1",
-          "away": "jarna3"
+          "home": "jarna3",
+          "away": "thh1"
         }
       ]
     },
@@ -509,12 +514,12 @@
         {
           "plan": 1,
           "home": "vallentuna1",
-          "away": "jarna2"
+          "away": "vasby2"
         },
         {
           "plan": 2,
-          "home": "thh1",
-          "away": "viggbyholm1"
+          "home": "dif1",
+          "away": "jarna2"
         }
       ]
     },
@@ -526,30 +531,12 @@
       "games": [
         {
           "plan": 1,
-          "home": "dif1",
+          "home": "foc1",
           "away": "jarna3"
         },
         {
           "plan": 2,
-          "home": "foc1",
-          "away": "vasby2"
-        }
-      ]
-    },
-    {
-      "key": "round-22",
-      "no": 22,
-      "start": "19:59",
-      "end": "20:16",
-      "games": [
-        {
-          "plan": 1,
           "home": "haninge1",
-          "away": "jarna2"
-        },
-        {
-          "plan": 2,
-          "home": "vallentuna1",
           "away": "thh1"
         }
       ]
