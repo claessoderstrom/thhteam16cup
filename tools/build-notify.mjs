@@ -20,7 +20,7 @@ const out = {
   // Fasta notiser till alla vid en viss klocktid (flyttas inte av tidsjusteringen)
   scheduled: [
     { key: "welcome", at: "07:55", title: `🏒 Välkommen till ${C.name}!`, url: "./#hem",
-      body: `I dag är det cupdag i ${C.venue.name}! Samling kl ${(C.morning || [])[0] ? C.morning[0].time : "08:00"} och första nedsläpp kl ${C.schedule.find((e) => e.type === "round").start}. Följ ditt lag med ★ i appen så får du en notis 10 min före varje match. Lycka till alla lag – och ha en riktigt rolig dag! 🎉` },
+      body: `I dag är det cupdag i ${C.venue.name}! Samling kl ${(C.morning || [])[0] ? C.morning[0].time : "08:00"} (Djurgården och FOC kommer till sin lunch) och första nedsläpp kl ${C.schedule.find((e) => e.type === "round").start}. Följ ditt lag med ★ i appen så får du en notis 10 min före varje match. Lycka till alla lag – och ha en riktigt rolig dag! 🎉` },
   ],
   // Matchnotiser: 10 min före varje omgång, bara till dem som följer något av lagen.
   matchLead: 10,
