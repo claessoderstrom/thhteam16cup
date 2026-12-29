@@ -225,13 +225,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "haninge2",
-          "away": "thh3"
+          "home": "nykoping1",
+          "away": "vasby1"
         },
         {
           "plan": 2,
-          "home": "nykoping1",
-          "away": "vasby1"
+          "home": "haninge2",
+          "away": "thh3"
         }
       ]
     },
@@ -243,13 +243,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "thh2",
-          "away": "vallentuna2"
+          "home": "viggbyholm2",
+          "away": "jarna1"
         },
         {
           "plan": 2,
-          "home": "viggbyholm2",
-          "away": "jarna1"
+          "home": "thh2",
+          "away": "vallentuna2"
         }
       ]
     },
@@ -315,13 +315,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "jarna1",
-          "away": "thh3"
+          "home": "knivsta1",
+          "away": "vallentuna2"
         },
         {
           "plan": 2,
-          "home": "knivsta1",
-          "away": "vallentuna2"
+          "home": "jarna1",
+          "away": "thh3"
         }
       ]
     },
@@ -333,13 +333,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "nykoping1",
-          "away": "thh2"
+          "home": "haninge2",
+          "away": "viggbyholm2"
         },
         {
           "plan": 2,
-          "home": "haninge2",
-          "away": "viggbyholm2"
+          "home": "nykoping1",
+          "away": "thh2"
         }
       ]
     },
@@ -364,13 +364,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "haninge1",
-          "away": "thh1"
+          "home": "foc1",
+          "away": "vallentuna1"
         },
         {
           "plan": 2,
-          "home": "foc1",
-          "away": "vallentuna1"
+          "home": "haninge1",
+          "away": "thh1"
         }
       ]
     },
@@ -508,13 +508,13 @@
       "games": [
         {
           "plan": 1,
-          "home": "thh1",
-          "away": "viggbyholm1"
+          "home": "vallentuna1",
+          "away": "jarna2"
         },
         {
           "plan": 2,
-          "home": "vallentuna1",
-          "away": "jarna2"
+          "home": "thh1",
+          "away": "viggbyholm1"
         }
       ]
     },

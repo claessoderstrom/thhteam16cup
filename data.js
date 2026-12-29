@@ -225,6 +225,7 @@ window.CUP = {
 
   // Chronological list of events.
   // type "round": games = [[plan, group, home, away], ...]
+  // THH:s matcher ligger alltid på plan 2 (önskemål från arrangören).
   // type "resurface": spolning
   // type "lunch": teams = [[teamId, nästa match], ...]
   // Ändras omgångar eller luncher: kör "node tools/build-notify.mjs" (match- och lunchnotiserna läser notify.json).
@@ -241,11 +242,11 @@ window.CUP = {
       [2, "A", "thh2", "knivsta1"] ] },
     { type: "resurface", start: "10:24", end: "10:39" },
     { type: "round", no: 4, start: "10:39", end: "11:00", games: [
-      [1, "C", "haninge2", "thh3"],
-      [2, "A", "nykoping1", "vasby1"] ] },
+      [1, "A", "nykoping1", "vasby1"],
+      [2, "C", "haninge2", "thh3"] ] },
     { type: "round", no: 5, start: "11:07", end: "11:28", games: [
-      [1, "A", "thh2", "vallentuna2"],
-      [2, "C", "viggbyholm2", "jarna1"] ] },
+      [1, "C", "viggbyholm2", "jarna1"],
+      [2, "A", "thh2", "vallentuna2"] ] },
     { type: "lunch", start: "11:10", teams: [
       ["nykoping1", "12:18"], ["jarna2", "16:02"], ["thh1", "14:49"], ["haninge2", "12:18"] ] },
     { type: "round", no: 6, start: "11:35", end: "11:56", games: [
@@ -263,21 +264,21 @@ window.CUP = {
       [1, "C", "viggbyholm2", "alta1"],
       [2, "A", "vasby1", "thh2"] ] },
     { type: "round", no: 9, start: "13:14", end: "13:35", games: [
-      [1, "C", "jarna1", "thh3"],
-      [2, "A", "knivsta1", "vallentuna2"] ] },
+      [1, "A", "knivsta1", "vallentuna2"],
+      [2, "C", "jarna1", "thh3"] ] },
     { type: "lunch", start: "13:15", teams: [
       ["vasby1", null], ["foc1", "14:49"], ["vallentuna1", "14:49"], ["alta1", null] ] },
     { type: "resurface", start: "13:42", end: "13:57" },
     { type: "lunch", start: "13:45", teams: [
       ["vallentuna2", null], ["dif1", "15:38"], ["jarna1", null] ] },
     { type: "round", no: 10, start: "13:57", end: "14:18", games: [
-      [1, "A", "nykoping1", "thh2"],
-      [2, "C", "haninge2", "viggbyholm2"] ] },
+      [1, "C", "haninge2", "viggbyholm2"],
+      [2, "A", "nykoping1", "thh2"] ] },
     { type: "round", no: 11, start: "14:25", end: "14:42", games: [
       [1, "B", "vasby2", "viggbyholm1"] ] },
     { type: "round", no: 12, start: "14:49", end: "15:06", games: [
-      [1, "B", "haninge1", "thh1"],
-      [2, "B", "foc1", "vallentuna1"] ] },
+      [1, "B", "foc1", "vallentuna1"],
+      [2, "B", "haninge1", "thh1"] ] },
     { type: "puck", start: "15:13", end: "15:23" },
     { type: "resurface", start: "15:23", end: "15:38" },
     { type: "round", no: 13, start: "15:38", end: "15:55", games: [
@@ -304,8 +305,8 @@ window.CUP = {
       [1, "B", "vasby2", "dif1"],
       [2, "B", "haninge1", "jarna3"] ] },
     { type: "round", no: 20, start: "18:56", end: "19:13", games: [
-      [1, "B", "thh1", "viggbyholm1"],
-      [2, "B", "vallentuna1", "jarna2"] ] },
+      [1, "B", "vallentuna1", "jarna2"],
+      [2, "B", "thh1", "viggbyholm1"] ] },
     { type: "round", no: 21, start: "19:20", end: "19:37", games: [
       [1, "B", "dif1", "jarna3"],
       [2, "B", "foc1", "vasby2"] ] },
