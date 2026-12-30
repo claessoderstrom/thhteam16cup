@@ -7,6 +7,15 @@
 //   POST /send        { title, body, url, tag }   – (admin) skapar ett utskick, svarar { id }
 //   POST /push        { id, cursor }              – (admin) skickar till nästa omgång telefoner
 //   GET  /stats                                    – (admin) antal telefoner
+//   GET  /msg/status                               – (admin) är ett meddelandelösenord valt, och är sessionen giltig?
+//   POST /msg/setup   { code | session, salt, iter, verifier, ghToken } – (admin) välj eller byt meddelandelösenord
+//   POST /msg/login   { verifier }                 – (admin) lås upp utskick, svarar { session }
+//   POST /msg/token   { token }                    – (admin + session) byt GitHub-nyckel
+//   POST /msg/publish { op, ... }                  – (admin + session) ändra messages.json
+// Meddelandelösenordet: alla funktionärer har admin-nyckeln (den ligger i funktionärsfilen), så den räcker inte
+// för utskick. När ett lösenord är valt kräver /send, /push, /mail/send och /msg/publish dessutom en session från
+// /msg/login ("Authorization: Bearer <admin-nyckel> <session>"). Lösenordet skickas aldrig hit – bara ett
+// PBKDF2-härlett värde, och av det sparas bara en hash. GitHub-nyckeln ligger krypterad i KV.
 //   GET  /lunch?at=ISO-tid                         – (admin) lunchnotisernas läge (provkörning, skickar inget)
 // Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
 // data.js med tools/build-notify.mjs) och messages.json (tidsjusteringen) från appens adress och skickar
@@ -38,6 +47,80 @@ const BATCH = 10;
 const SITE = "https://claessoderstrom.github.io/thhteam16cup/";
 const SELF = "https://thh-cup-push.thhcup.workers.dev";
 const CUP_DATE = "2027-01-09";
+const GH_REPO = "claessoderstrom/thhteam16cup";
+
+// ---------- meddelandelösenord ----------
+const SESSION_H = 24, MAX_FAILS = 10;
+const sha = async (s) => b64u(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+// Egna nycklar härleds ur VAPID-nyckeln, som bara servern har (admin-nyckeln känner alla funktionärer till).
+const serverSecret = (env, label) => hkdf(enc.encode("thhcup"), enc.encode(env.VAPID_PRIVATE_JWK), enc.encode(label), 32);
+async function mac(env, text) {
+  const key = await crypto.subtle.importKey("raw", await serverSecret(env, "mac"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64u(await crypto.subtle.sign("HMAC", key, enc.encode(text)));
+}
+const same = (a, b) => { if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const getPw = (env) => env.SUBS.get("msg-pw", "json");
+async function newSession(env, pw) {
+  const head = `${Date.now() + SESSION_H * 36e5}.${pw.v}`;
+  return `${head}.${await mac(env, "session:" + head)}`;
+}
+async function validSession(env, pw, session) {
+  const [exp, v, sig] = String(session || "").split(".");
+  return !!pw && !!sig && v === pw.v && +exp > Date.now() && same(sig, await mac(env, `session:${exp}.${v}`));
+}
+const internalKey = (env) => mac(env, "internal"); // serverns egna anrop till /push
+async function sealToken(env, token) {
+  const key = await crypto.subtle.importKey("raw", await serverSecret(env, "gh"), "AES-GCM", false, ["encrypt"]), iv = crypto.getRandomValues(new Uint8Array(12));
+  await env.SUBS.put("msg-gh", JSON.stringify({ i: b64u(iv), d: b64u(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(token))) }));
+}
+async function openToken(env) {
+  const f = await env.SUBS.get("msg-gh", "json");
+  if (!f) throw new Error("GitHub-nyckeln saknas.");
+  const key = await crypto.subtle.importKey("raw", await serverSecret(env, "gh"), "AES-GCM", false, ["decrypt"]);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64u(f.i) }, key, ub64u(f.d)));
+}
+async function gh(token, path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}${path}`, { ...opts, headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`,
+    "User-Agent": "thh-cup-push", "X-GitHub-Api-Version": "2022-11-28", ...(opts.body ? { "Content-Type": "application/json" } : {}) } });
+  if (r.status === 404 && !opts.method) return null;
+  if (!r.ok) throw new Error(r.status === 401 ? "GitHub-nyckeln fungerar inte längre (ogiltig eller utgången)." : r.status === 403 ? "GitHub-nyckeln saknar skrivrättighet till repot."
+    : r.status === 409 ? "Någon annan publicerade samtidigt – försök igen." : `GitHub svarade ${r.status}.`);
+  return r.json();
+}
+async function checkToken(token) {
+  const repo = await gh(token, "");
+  if (!repo || !repo.permissions || !repo.permissions.push) throw new Error("GitHub-nyckeln saknar skrivrättighet (Contents: Read and write).");
+}
+// Den gamla nyckelfilen kunde låsas upp av alla funktionärer – den ska bort när servern har tagit över.
+async function dropOldTokenFile(token) {
+  const f = await gh(token, "/contents/funk-token.enc.json?ref=main");
+  if (f) await gh(token, "/contents/funk-token.enc.json", { method: "DELETE", body: JSON.stringify({ message: "Funktionär: GitHub-nyckeln ligger nu i notistjänsten", sha: f.sha, branch: "main" }) });
+}
+export function changeDoc(doc, b) {
+  const list = Array.isArray(doc.messages) ? doc.messages : [], time = new Date().toISOString();
+  if (b.op === "add") {
+    const text = String(b.text || "").trim().slice(0, 240);
+    if (!text) throw new Error("Meddelandet är tomt.");
+    const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, level: ["info", "viktigt", "puck"].includes(b.level) ? b.level : "info", time };
+    return [{ ...doc, messages: [m, ...list] }, `Meddelande: ${text.slice(0, 60)}`];
+  }
+  if (b.op === "del") return [{ ...doc, messages: list.filter((m) => m.id !== b.id) }, "Ta bort meddelande"];
+  if (b.op === "delay") {
+    const min = Math.max(-120, Math.min(120, Math.round(+b.min) || 0)), messages = list.filter((m) => m.kind !== "delay");
+    const since = (doc.delay && doc.delay.min && doc.delay.since) || (/^\d\d:\d\d$/.test(b.since) ? b.since : "00:00");
+    return min ? [{ messages, delay: { min, since } }, `Tidsjustering: ${min > 0 ? "+" : ""}${min} min`] : [{ messages }, "Tidsjustering: tillbaka enligt schema"];
+  }
+  throw new Error("Okänd ändring.");
+}
+async function publish(env, b) {
+  const token = await openToken(env), f = await gh(token, "/contents/messages.json?ref=main");
+  let doc = {};
+  try { doc = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)))) || {}; } catch (e) {}
+  const [next, message] = changeDoc(doc, b), out = { messages: next.messages, ...(next.delay && next.delay.min ? { delay: next.delay } : {}) };
+  const content = btoa(String.fromCharCode(...enc.encode(JSON.stringify(out, null, 2) + "\n")));
+  await gh(token, "/contents/messages.json", { method: "PUT", body: JSON.stringify({ message, content, branch: "main", ...(f ? { sha: f.sha } : {}) }) });
+  return out;
+}
 
 async function hkdf(salt, ikm, info, len) {
   const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
@@ -178,7 +261,7 @@ async function markSent(env, key, how) {
 async function pushAll(env, id) {
   let cursor = null, sent = 0, guard = 0;
   do {
-    const r = await fetch((env.SELF_URL || SELF) + "/push", { method: "POST", headers: { Authorization: `Bearer ${env.ADMIN_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ id, cursor }) });
+    const r = await fetch((env.SELF_URL || SELF) + "/push", { method: "POST", headers: { Authorization: `Bearer ${await internalKey(env)}`, "Content-Type": "application/json" }, body: JSON.stringify({ id, cursor }) });
     if (!r.ok) throw new Error("push " + r.status);
     const j = await r.json(); sent += j.sent || 0; cursor = j.next;
   } while (cursor && ++guard < 100);
@@ -342,7 +425,8 @@ export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
     const path = new URL(req.url).pathname;
-    const isAdmin = (req.headers.get("Authorization") || "") === `Bearer ${env.ADMIN_KEY}`;
+    const [, bearer = "", session = ""] = (req.headers.get("Authorization") || "").split(" ");
+    const isAdmin = !!env.ADMIN_KEY && same(bearer, env.ADMIN_KEY);
     try {
       if (path === "/" || path === "/vapid") return json(req, { ok: true, vapid: env.VAPID_PUBLIC });
       if (req.method === "POST" && path === "/subscribe") {
@@ -376,7 +460,43 @@ export default {
         if (!old || JSON.stringify(old) !== JSON.stringify(meta)) await env.SUBS.put(key, "1", { metadata: meta, expirationTtl: 60 * 60 * 24 * 120 });
         return json(req, { ok: true });
       }
-      if (!isAdmin) return json(req, { error: "unauthorized" }, 401);
+      const isServer = !isAdmin && path === "/push" && same(bearer, await internalKey(env));
+      if (!isAdmin && !isServer) return json(req, { error: "unauthorized" }, 401);
+      if (["/send", "/push", "/mail/send", "/msg/token", "/msg/publish"].includes(path) && !isServer) {
+        const pw = await getPw(env);
+        if (pw ? !(await validSession(env, pw, session)) : path.startsWith("/msg/")) return json(req, { error: "Meddelanden är låsta – ange lösenordet.", locked: true }, 403);
+      }
+      if (req.method === "GET" && path === "/msg/status") {
+        const pw = await getPw(env);
+        return json(req, pw ? { set: true, salt: pw.salt, iter: pw.iter, open: await validSession(env, pw, session) } : { set: false });
+      }
+      if (req.method === "POST" && (path === "/msg/login" || path === "/msg/setup")) {
+        const b = await req.json(), pw = await getPw(env);
+        const failKey = "msg-fail:" + await sha(req.headers.get("CF-Connecting-IP") || ""), fails = +(await env.SUBS.get(failKey)) || 0;
+        if (fails >= MAX_FAILS) return json(req, { error: "För många felaktiga försök. Vänta en kvart och försök igen." }, 429);
+        const fail = async (error) => { await env.SUBS.put(failKey, String(fails + 1), { expirationTtl: 900 }); return json(req, { error }, 403); };
+        if (path === "/msg/login") {
+          if (!pw || !same(await sha(String(b.verifier)), pw.hash)) return fail("Fel lösenord.");
+          return json(req, { session: await newSession(env, pw) });
+        }
+        // Första gången (eller om lösenordet är glömt) krävs en engångskod, annars en giltig session.
+        const code = await env.SUBS.get("msg-code"), byCode = !!code && !!b.code && same(await sha(String(b.code).trim().toUpperCase()), code);
+        if (!byCode && !(await validSession(env, pw, session))) return fail("Fel engångskod.");
+        if (!/^[A-Za-z0-9_-]{40,50}$/.test(b.verifier) || !/^[A-Za-z0-9_-]{20,30}$/.test(b.salt) || !(b.iter >= 100000)) return json(req, { error: "Ogiltigt lösenord." }, 400);
+        if (b.ghToken) { await checkToken(String(b.ghToken)); await sealToken(env, String(b.ghToken)); }
+        else if (!(await env.SUBS.get("msg-gh"))) return json(req, { error: "GitHub-nyckeln saknas." }, 400);
+        const next = { salt: b.salt, iter: +b.iter, hash: await sha(b.verifier), v: b64u(crypto.getRandomValues(new Uint8Array(9))) };
+        await env.SUBS.put("msg-pw", JSON.stringify(next));
+        if (byCode) await env.SUBS.delete("msg-code");
+        if (b.ghToken) await dropOldTokenFile(String(b.ghToken)).catch((e) => console.log("token-fil", e && e.message));
+        return json(req, { session: await newSession(env, next) });
+      }
+      if (req.method === "POST" && path === "/msg/token") {
+        const token = String((await req.json()).token || "").trim();
+        await checkToken(token); await sealToken(env, token);
+        return json(req, { ok: true });
+      }
+      if (req.method === "POST" && path === "/msg/publish") return json(req, await publish(env, await req.json()));
       if (req.method === "GET" && path === "/usage") {
         const devs = []; let cursor;
         do { const l = await env.SUBS.list({ prefix: "dev:", cursor }); devs.push(...l.keys.map((k) => k.metadata).filter(Boolean)); cursor = l.list_complete ? null : l.cursor; } while (cursor);

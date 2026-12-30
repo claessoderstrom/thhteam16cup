@@ -962,11 +962,11 @@
     try { raw = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(u.i) }, kek, ub64(u.k))); }
     catch (e) { throw new Error("Fel e-post eller lösenord."); }
     funk.data = await funkDecrypt(f, raw);
-    funk.raw = raw; funk.token = undefined;
+    funk.raw = raw; funk.token = undefined; funk.lock = undefined;
     try { (remember ? localStorage : sessionStorage).setItem(FUNK_KEY, tb64(raw)); } catch (e) {}
   }
   function funkLogout() {
-    funk.data = null; funk.raw = null; funk.token = undefined; funk.msgStatus = ""; funk.phones = undefined; funk.phonesAt = 0; funk.usage = undefined;
+    funk.data = null; funk.raw = null; funk.token = undefined; funk.msgStatus = ""; funk.phones = undefined; funk.phonesAt = 0; funk.usage = undefined; funk.lock = undefined; setMsgSession("");
     try { localStorage.removeItem(FUNK_KEY); sessionStorage.removeItem(FUNK_KEY); } catch (e) {}
   }
   async function funkResume() {
@@ -978,8 +978,9 @@
   }
 
   // ---------- meddelanden under dagen ----------
-  // Publiken läser messages.json (samma adress som appen). Funktionärer publicerar via GitHubs API
-  // med en GitHub-nyckel som ligger krypterad i funk-token.enc.json (låses upp vid inloggning).
+  // Publiken läser messages.json (samma adress som appen). Utskick och tidsjustering kräver ett eget lösenord som
+  // kontrolleras av notistjänsten (tools/push-worker.js, /msg/...), som också publicerar till GitHub. Innan ett
+  // lösenord är valt publiceras direkt härifrån med GitHub-nyckeln i funk-token.enc.json.
   const MSG_HIDDEN = "thhcup.msgHidden";
   let messages = [];
   const clock = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }); };
@@ -1084,17 +1085,33 @@
       funk.token = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(f.i) }, key, ub64(f.d)));
     } catch (e) { funk.token = null; }
   }
-  async function funkSaveToken(token) {
-    token = token.trim();
-    const repo = await gh("", {}, token);
-    if (!repo) throw new Error(`Hittar inte repot ${repoSlug()} med den här nyckeln.`);
-    if (!repo.permissions || !repo.permissions.push) throw new Error("Nyckeln saknar skrivrättighet (Contents: Read and write).");
-    const key = await crypto.subtle.importKey("raw", funk.raw, "AES-GCM", false, ["encrypt"]);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const d = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(token)));
-    const old = await ghGetFile("funk-token.enc.json", token);
-    await ghPutFile("funk-token.enc.json", JSON.stringify({ v: 1, i: tb64(iv), d: tb64(d) }) + "\n", old.sha, "Funktionär: koppla publicering av meddelanden", token);
-    funk.token = token;
+  // Meddelandelåset: { set, salt, iter, open } från notistjänsten. undefined = inte hämtat, null = kunde inte hämtas.
+  const MSG_SESSION = "thhcup.msgSession", MSG_ITER = 310000;
+  const msgSession = () => { try { return localStorage.getItem(MSG_SESSION) || ""; } catch (e) { return ""; } };
+  const setMsgSession = (v) => { try { v ? localStorage.setItem(MSG_SESSION, v) : localStorage.removeItem(MSG_SESSION); } catch (e) {} };
+  const msgOpen = () => (funk.lock ? (funk.lock.set ? funk.lock.open : !!funk.token) : false);
+  const b64url = (u8) => tb64(u8).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  async function msgVerifier(password, salt, iter) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+    return b64url(new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: ub64(salt.replace(/-/g, "+").replace(/_/g, "/")), iterations: iter, hash: "SHA-256" }, base, 256)));
+  }
+  async function msgLoadLock() {
+    try { funk.lock = await funkPushApi("/msg/status"); } catch (e) { funk.lock = null; }
+    if (funk.lock && !funk.lock.set) await funkLoadToken();
+  }
+  async function msgLogin(password) {
+    const { session } = await funkPushApi("/msg/login", { verifier: await msgVerifier(password, funk.lock.salt, funk.lock.iter) });
+    setMsgSession(session); funk.lock.open = true;
+  }
+  async function msgSetPassword(password, code) {
+    const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
+    const { session } = await funkPushApi("/msg/setup", { code, salt, iter: MSG_ITER, verifier: await msgVerifier(password, salt, MSG_ITER), ...(funk.lock.set ? {} : { ghToken: funk.token }) });
+    setMsgSession(session); funk.token = null; funk.lock = { set: true, salt, iter: MSG_ITER, open: true };
+  }
+  async function msgPublish(op) {
+    const out = await funkPushApi("/msg/publish", op);
+    applyDelay(out.delay);
+    setMessages(out.messages);
   }
   async function funkChangeFile(change, commitMsg) {
     const f = await ghGetFile("messages.json");
@@ -1112,6 +1129,7 @@
   const nowHM = () => { const n = now(); const d = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
     return d === C.date ? fmtMin(n.getHours() * 60 + n.getMinutes()) : "00:00"; };
   function funkSetDelay(min) {
+    if (funk.lock && funk.lock.set) return msgPublish({ op: "delay", min, since: nowHM() });
     return funkChangeFile((d) => {
       const keepSince = d.delay && d.delay.min && d.delay.since;
       const msgs = d.messages.filter((m) => m.kind !== "delay");
@@ -1123,8 +1141,12 @@
   // Pushnotis till alla som slagit på notiser. Admin-nyckeln ligger i den krypterade funktionärsfilen.
   const pushKey = () => (funk.data && funk.data.push && funk.data.push.key) || "";
   async function funkPushApi(path, body) {
-    const r = await fetch(PUSH.url + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + pushKey(), ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    if (!r.ok) throw new Error("Notistjänsten svarade " + r.status);
+    const r = await fetch(PUSH.url + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + pushKey() + (msgSession() ? " " + msgSession() : ""), ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      if (j.locked && funk.lock) { funk.lock = { ...funk.lock, set: true, open: false }; setMsgSession(""); if (!funk.lock.salt) funk.lock = undefined; }
+      throw new Error(path.startsWith("/msg/") && j.error ? j.error : "Notistjänsten svarade " + r.status);
+    }
     return r.json();
   }
   async function funkNotify(title, body, url, extra) {
@@ -1158,7 +1180,7 @@
     const sent = it && it.sent;
     const at = fmtMin(toMin(l.start) - 5);
     return `<div class="lunch-notify">${sent ? `<span class="ok">✓ Lunchnotis skickad kl ${esc(sent)}</span>` : `<span>⏰ 🍽️ Notis skickas automatiskt kl <b>${at}</b><small class="muted" style="display:block">till dem som följer lagen och dem som inte följer något lag</small></span>`}
-      <button class="btn ghost" data-lunch="${esc(lunchKey(l))}" ${funk.busy ? "disabled" : ""}>${sent ? "Skicka igen" : "Skicka nu"}</button></div>
+      ${msgOpen() ? `<button class="btn ghost" data-lunch="${esc(lunchKey(l))}" ${funk.busy ? "disabled" : ""}>${sent ? "Skicka igen" : "Skicka nu"}</button>` : ""}</div>
       ${funk.lunchStatus && funk.lunchStatus.key === lunchKey(l) ? `<p class="funk-status${funk.lunchStatus.err ? " err" : ""}">${esc(funk.lunchStatus.text)}</p>` : ""}`;
   }
   function bindLunchNotify() {
@@ -1178,7 +1200,7 @@
   }
 
   function funkDelaySection() {
-    if (!funk.token) return "";
+    if (!msgOpen()) return "";
     const m = delay.min;
     return `<section class="card info-card funk-delay"><h3>⏱ Tidsjustering av schemat</h3>
       <p style="margin:0 0 10px">${m ? `Just nu: <b>${delayText(m)}</b> (gäller från kl ${delay.since}).` : "Just nu: <b>enligt schema</b>."}
@@ -1238,20 +1260,22 @@
   }
   document.addEventListener("click", (e) => { if (e.target && e.target.id === "usage-refresh") { e.preventDefault(); loadUsage(); render(); } });
 
+  const pwForm = (code) => `<form data-pw="1" class="funk-form col">
+      ${code ? `<input class="select" name="code" placeholder="Engångskod" aria-label="Engångskod" autocomplete="one-time-code" autocapitalize="characters" required>` : ""}
+      <input type="text" name="username" value="meddelanden" autocomplete="username" hidden>
+      <input class="select" type="password" name="p1" placeholder="Nytt lösenord (minst 8 tecken)" aria-label="Nytt lösenord" minlength="8" autocomplete="new-password" required style="flex:none">
+      <input class="select" type="password" name="p2" placeholder="Samma lösenord igen" aria-label="Samma lösenord igen" minlength="8" autocomplete="new-password" required style="flex:none">
+      <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Sparar…" : "Spara lösenordet"}</button></form>`;
   function funkMessagesSection() {
     const status = funk.msgStatus ? `<p class="funk-status${funk.msgError ? " err" : ""}">${esc(funk.msgStatus)}</p>` : "";
-    if (funk.token === undefined) return `<section class="card info-card"><h3>📣 Meddelanden</h3><p class="muted">Laddar…</p></section>`;
-    if (!funk.token) return `<section class="card info-card funk-msg"><h3>📣 Meddelanden till alla i appen</h3>
-      <p style="margin:0 0 10px">För att kunna publicera meddelanden behöver appen en GitHub-nyckel. Den läggs in en gång och sparas sedan krypterad – alla som loggar in som funktionär kan därefter publicera.</p>
-      <details class="funk-howto"><summary>Så skapar du nyckeln</summary><ol>
-        <li>Logga in på github.com som ägare av repot <b>${esc(repoSlug())}</b>.</li>
-        <li>Gå till <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.</li>
-        <li>Namn t.ex. "THH Cup meddelanden", utgångsdatum efter cupen. Resource owner: ägaren av repot.</li>
-        <li>Repository access: <b>Only select repositories</b> → <b>${esc(repoSlug().split("/")[1])}</b>.</li>
-        <li>Permissions → Repository permissions → <b>Contents: Read and write</b>. Inget annat behövs.</li>
-        <li>Skapa nyckeln, kopiera den och klistra in nedan.</li></ol></details>
-      <form id="token-form" class="funk-form"><input class="select" type="password" name="token" placeholder="github_pat_…" autocomplete="off" required>
-        <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Kontrollerar…" : "Koppla"}</button></form>${status}</section>`;
+    const box = (title, body) => `<section class="card info-card funk-msg"><h3>${title}</h3>${body}${status}</section>`;
+    if (funk.lock === undefined || (funk.lock && !funk.lock.set && funk.token === undefined)) return box("📣 Meddelanden", `<p class="muted" style="margin:0">Laddar…</p>`);
+    if (!funk.lock) return box("📣 Meddelanden", `<p class="muted" style="margin:0 0 10px">Kunde inte nå notistjänsten just nu.</p><button class="btn ghost" id="msg-retry">Försök igen</button>`);
+    if (funk.lock.set && !funk.lock.open) return box("🔒 Meddelanden och tidsjustering", `<p style="margin:0 0 10px">Bara den som har meddelandelösenordet kan skicka meddelanden och notiser eller ändra tiderna i schemat.</p>
+      <form id="msg-login" class="funk-form"><input type="text" name="username" value="meddelanden" autocomplete="username" hidden><input class="select" type="password" name="password" placeholder="Meddelandelösenord" aria-label="Meddelandelösenord" autocomplete="current-password" required>
+        <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Låser upp…" : "Lås upp"}</button></form>
+      <details class="funk-admin" style="margin-top:12px"><summary>Glömt lösenordet?</summary>${pwForm(true)}</details>`);
+    if (!msgOpen()) return box("📣 Meddelanden", `<p class="muted" style="margin:0">GitHub-nyckeln för att publicera meddelanden saknas.</p>`);
     return `<section class="card info-card funk-msg"><h3>📣 Meddelanden till alla i appen</h3>
       <form id="msg-form" class="funk-form col">
         <textarea class="select" name="text" rows="3" maxlength="240" placeholder="${esc(MSG_PH.info)}" required></textarea>
@@ -1263,7 +1287,15 @@
         <button type="button" class="funk-team msg-edit" data-edit="${esc(m.id)}" title="Tryck för att använda texten igen" ${funk.busy ? "disabled" : ""}><span><b>${lvl(m).ico} ${msgLabel(m)} · kl ${clock(m.time)} <span class="msg-pen">↻ Använd igen</span></b><small>${esc(m.text)}</small></span></button>
         <button class="btn ghost" data-del="${esc(m.id)}" ${funk.busy ? "disabled" : ""}>Ta bort</button></div>`).join("") : `<p class="muted" style="margin:0">Inga meddelanden publicerade just nu.</p>`}</div>
       ${messages.length ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Tryck på ett meddelande för att använda texten igen – den hamnar i rutan ovan där du kan ändra den innan du publicerar den som ett nytt meddelande.</p>` : ""}
-      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter. Ligger schemat före eller efter? Använd <b>Tidsjustering av schemat</b> ovan – då flyttas tiderna i appen automatiskt.</p></section>`;
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter. Ligger schemat före eller efter? Använd <b>Tidsjustering av schemat</b> ovan – då flyttas tiderna i appen automatiskt.</p>
+      ${funk.lock.set ? `<button class="btn ghost" id="msg-lock" style="margin-top:12px">🔒 Lås på den här enheten</button>
+      <details class="funk-admin" style="margin-top:12px"><summary>Administratör</summary>
+        <p>Byt meddelandelösenord. Alla som har låst upp med det gamla blir utelåsta.</p>${pwForm(false)}
+        <p style="margin-top:16px">Byt GitHub-nyckeln om den har gått ut eller ska ersättas. Skapa den på github.com under Settings → Developer settings → Fine-grained tokens, med bara repot <b>${esc(repoSlug())}</b> och rättigheten <b>Contents: Read and write</b>.</p>
+        <form id="token-form" class="funk-form"><input class="select" type="password" name="token" placeholder="github_pat_…" aria-label="GitHub-nyckel" autocomplete="off" required>
+        <button class="btn ghost" type="submit" ${funk.busy ? "disabled" : ""}>Byt nyckel</button></form></details>`
+      : `<details class="funk-admin" style="margin-top:12px"><summary>🔒 Lås meddelanden med ett lösenord</summary>
+        <p>Välj ett eget lösenord för meddelanden, notiser och tidsjustering. Därefter kan bara den som har lösenordet skicka. Du behöver engångskoden.</p>${pwForm(true)}</details>`}</section>`;
   }
   function bindFunkMessages() {
     const run = async (fn, okText) => {
@@ -1273,8 +1305,20 @@
       funk.busy = false; render();
     };
     const tf = document.getElementById("token-form");
-    if (tf) tf.addEventListener("submit", (ev) => { ev.preventDefault(); const t = new FormData(tf).get("token");
-      run(() => funkSaveToken(t), "Klart! Nu kan alla funktionärer publicera meddelanden."); });
+    if (tf) tf.addEventListener("submit", (ev) => { ev.preventDefault(); const token = new FormData(tf).get("token");
+      run(() => funkPushApi("/msg/token", { token }), "GitHub-nyckeln är bytt."); });
+    const lf = document.getElementById("msg-login");
+    if (lf) lf.addEventListener("submit", (ev) => { ev.preventDefault(); const p = new FormData(lf).get("password"); run(() => msgLogin(p), "Upplåst på den här enheten i ett dygn."); });
+    app.querySelectorAll("[data-pw]").forEach((f) => f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(f), p = fd.get("p1");
+      run(async () => { if (p !== fd.get("p2")) throw new Error("Lösenorden är inte lika."); await msgSetPassword(p, fd.get("code") || undefined); },
+        "Lösenordet är sparat. Nu krävs det för att skicka meddelanden.");
+    }));
+    const lk = document.getElementById("msg-lock");
+    if (lk) lk.addEventListener("click", () => { setMsgSession(""); funk.lock.open = false; funk.msgStatus = ""; render(); });
+    const rt = document.getElementById("msg-retry");
+    if (rt) rt.addEventListener("click", () => { funk.lock = undefined; render(); });
     const df = document.getElementById("delay-form");
     if (df) df.addEventListener("submit", (ev) => {
       ev.preventDefault();
@@ -1301,7 +1345,7 @@
       if (!text) return;
       const notify = !!fd.get("notify");
       const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, level, time: new Date().toISOString() };
-      run(async () => { await funkChangeMessages((list) => [m].concat(list), `Meddelande: ${text.slice(0, 60)}`);
+      run(async () => { if (funk.lock.set) await msgPublish({ op: "add", text, level }); else await funkChangeMessages((list) => [m].concat(list), `Meddelande: ${text.slice(0, 60)}`);
           if (notify) return notifyOrWarn(() => funkNotify(MSG_LEVELS[level].push, text, "./#hem")); },
         (n) => `Publicerat! Syns för alla inom ca 1–2 minuter.${sentText(n)}`);
     });
@@ -1315,21 +1359,15 @@
     }));
     app.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
       if (!confirm("Ta bort meddelandet för alla?")) return;
-      run(() => funkChangeMessages((list) => list.filter((x) => x.id !== b.dataset.del), "Ta bort meddelande"), "Borttaget.");
+      run(() => (funk.lock.set ? msgPublish({ op: "del", id: b.dataset.del }) : funkChangeMessages((list) => list.filter((x) => x.id !== b.dataset.del), "Ta bort meddelande")), "Borttaget.");
     }));
-    const reset = document.getElementById("token-reset");
-    if (reset) reset.addEventListener("click", () => {
-      if (!confirm("Vill du verkligen byta GitHub-nyckel?\n\nDu behöver ha en ny nyckel redo att klistra in. Den nya nyckeln gäller sedan för alla funktionärer.")) return;
-      funk.token = null; funk.msgStatus = ""; render();
-      window.scrollTo(0, 0);
-    });
     if (PUSH && pushKey() && funk.subscribers === undefined) {
       funk.subscribers = null;
       funkPushApi("/stats").then((r) => { funk.subscribers = r.subscribers; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus")) render(); }).catch(() => {});
     }
-    if (funk.token === undefined && !funk.tokenLoading) {
-      funk.tokenLoading = true;
-      funkLoadToken().then(() => { funk.tokenLoading = false; loadMessages().then(render); });
+    if (funk.lock === undefined && !funk.lockLoading) {
+      funk.lockLoading = true;
+      msgLoadLock().then(() => { funk.lockLoading = false; loadMessages().then(render); });
     }
   }
 
@@ -1473,9 +1511,6 @@
       ${(D.notes || []).length ? `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
       <section class="card info-card"><h3>${ICON.print} Skyltar att skriva ut</h3>
         <div class="btn-row"><a class="btn ghost" href="#skylt-rum">${ICON.print} Omklädningsrum – dörrskyltar</a><a class="btn ghost" href="#skylt-hyllan">${ICON.print} Hyllan – endast ledare</a><a class="btn ghost" href="#affisch">${ICON.print} Affisch med QR-kod</a></div></section>
-      ${funk.token ? `<details class="funk-admin"><summary>Administratör</summary>
-        <p>Byt GitHub-nyckeln bara om den har gått ut eller om repot har flyttats. Meddelanden kan inte publiceras förrän en ny nyckel är inlagd.</p>
-        <button class="btn ghost" id="token-reset">Byt GitHub-nyckel</button></details>` : ""}
       ${D.updated ? `<p class="muted" style="font-size:12.5px;text-align:center;margin:0">Uppdaterad ${esc(D.updated)}</p>` : ""}
     </div>`;
     document.getElementById("funk-out").addEventListener("click", () => { funkLogout(); funk.tried = true; render(); });
