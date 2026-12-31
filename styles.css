@@ -480,6 +480,12 @@ h2.section-title::after {
 .g-row > span { font-size: 1.2em; }
 .g-row:first-child { border-top: 0; }
 .g-row.hot { border-radius: 1em; font-weight: 700; color: #c8102e; animation: g-glow 1.4s ease-in-out infinite; }
+.g-people, .g-acts { display: flex; justify-content: space-between; padding: .8em .4em; border-top: 1px solid #e6ecf1; }
+.g-people em { width: 3.6em; height: 3.6em; border-radius: 50%; }
+.g-acts > span { width: 32%; display: grid; justify-items: center; gap: .5em; text-align: center; }
+.g-acts em { width: 3.6em; height: 3.6em; border-radius: 50%; }
+.g-acts small { font-size: 1.05em; }
+.g-hot.round { width: 3.6em; height: 3.6em; border-radius: 50%; background: #e6ecf1; }
 .g-addhead { display: flex; justify-content: space-between; align-items: center; color: #6b6a70; }
 .g-addhead .g-hot, .g-addhead > span { font-size: 1.2em; }
 .g-addapp { display: flex; align-items: center; gap: 1em; margin: 1em 0; }

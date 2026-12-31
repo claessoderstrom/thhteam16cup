@@ -462,15 +462,6 @@
     const ipad = /ipad/i.test(ua) || /Macintosh/.test(ua);
     return { ios, safari: ios && !other, other: ios && other, ver, ipad, modern: ver >= 26, v27: ver >= 27, canInstall: !other || ver >= 16.04 };
   }
-  // Kort text till notiskortet: hur man hittar "Lägg till på hemskärmen" på just den här telefonen
-  function iosShareHint() {
-    const i = iosInfo();
-    if (i.other && !i.canInstall) return "öppna sidan i <b>Safari</b>, tryck på <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
-    if (i.safari && i.ipad) return "tryck på <b>Dela</b> uppe till höger, sedan <b>Visa mer</b> och välj <b>Lägg till på hemskärmen</b>";
-    if (i.safari && i.v27) return "tryck på menyikonen <b>☰</b> i adressfältet, sedan <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
-    if (i.safari && i.modern) return "tryck på <b>•••</b>, sedan <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>";
-    return `tryck på <b>Dela</b>${i.safari ? " längst ner" : ""} och välj <b>Lägg till på hemskärmen</b>`;
-  }
   const pushEnv = () => {
     const ua = navigator.userAgent;
     const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -537,7 +528,7 @@
     if (!PUSH) return "";
     let inner;
     if (env.ios && !env.standalone) {
-      inner = `<p style="margin:0">Vill du få en notis när schemat justeras eller när det händer något under dagen? På iPhone lägger du först till appen på hemskärmen: ${iosShareHint()}. Öppna sedan appen därifrån så får du frågan om notiser.</p>
+      inner = `<p style="margin:0">Vill du få en notis när schemat justeras eller när det händer något under dagen? På iPhone lägger du först till appen på hemskärmen. Öppna sedan appen därifrån så får du frågan om notiser.</p>
         <button class="btn" id="push-guide" style="margin-top:10px">Visa hur</button>`;
     } else if (!env.supported) {
       if (env.ios) inner = `<p style="margin:0">Notiser kräver iOS 16.4 eller senare. Uppdatera telefonen för att kunna slå på dem.</p>`;
@@ -2057,65 +2048,74 @@
   const canAskPush = () => pushEnv().supported && !(isIOS && !isStandalone());
   const pushIsOn = () => !!(pushState.sub && window.Notification && Notification.permission === "granted");
 
+  // Guiden följer webbläsarens språk, så att knapparna heter samma sak som på telefonen: svenska, annars engelska.
+  const gLang = /^sv/i.test(navigator.language || "sv") ? "sv" : "en";
+  const T = (sv, en) => (gLang === "sv" ? sv : en);
+
   // --- filmens byggstenar: en liten ritad telefon ---
+  const downIcon = `<svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>`;
   const chip = (icon) => `<span class="ico-chip">${icon}</span>`;
   const TAP = `<i class="g-tap"></i>`;
   const gHot = (html, cls = "") => `<span class="g-hot ${cls}">${html}${TAP}</span>`;
-  const gPage = `<div class="g-page"><div class="g-top"><img src="assets/logo.png" alt=""><b>THH Team 16 Cup</b></div><div class="g-hero">Lördag 9 januari</div><div class="g-line"></div><div class="g-line s"></div><div class="g-card"></div><div class="g-card"></div></div>`;
+  const gPage = `<div class="g-page"><div class="g-top"><img src="assets/logo.png" alt=""><b>THH Team 16 Cup</b></div><div class="g-hero">${T("Lördag 9 januari", "Saturday 9 January")}</div><div class="g-line"></div><div class="g-line s"></div><div class="g-card"></div><div class="g-card"></div></div>`;
   const gBar = (left, right, top) => `<div class="g-bar${top ? " top" : ""}">${left}<span class="g-url">claessoderstrom.github.io</span>${right}</div>`;
   const gRow = (icon, text, hot) => `<div class="g-row${hot ? " hot" : ""}"><span>${text}</span>${icon}${hot ? TAP : ""}</div>`;
   const gSheet = (rows, cls = "") => `<div class="g-dim"></div><div class="g-sheet ${cls}">${rows}</div>`;
   const gGrey = `<em></em>`;
+  const gApp = (name) => `<div class="g-addapp"><img src="assets/icon-192.png" alt=""><b>${name}</b></div>`;
   const gHome = `<div class="g-home">${'<span class="g-app"></span>'.repeat(9)}<span class="g-app cup"><img src="assets/icon-192.png" alt=""><small>THH Cup</small>${TAP}</span></div>`;
-  const gNotis = `<div class="g-note"><img src="assets/icon-192.png" alt=""><span><b>Match om 10 minuter</b><small>Ditt lag spelar snart</small></span></div>`;
-  const gPush = `${gPage}<div class="g-dim"></div><div class="g-ask"><b>🔔 Slå på notiser</b><small>Inför match, lunch och vid ändringar</small><span class="g-btn">Slå på${TAP}</span></div>${gNotis}`;
+  const gNotis = `<div class="g-note"><img src="assets/icon-192.png" alt=""><span><b>${T("Match om 10 minuter", "Game in 10 minutes")}</b><small>${T("Ditt lag spelar snart", "Your team plays soon")}</small></span></div>`;
+  const gPush = `${gPage}<div class="g-dim"></div><div class="g-ask"><b>🔔 ${T("Slå på notiser", "Turn on notifications")}</b><small>${T("Inför match, lunch och vid ändringar", "For games, lunch and changes")}</small><span class="g-btn">${T("Slå på", "Turn on")}${TAP}</span></div>${gNotis}`;
 
   function guideFlow() {
-    const home = { cap: "Klart! Öppna <b>THH Cup</b> från hemskärmen", art: gHome };
-    const pushScene = { cap: "Tryck på <b>Slå på notiser</b> när appen öppnas", art: gPush };
+    const ADD = T("Lägg till på hemskärmen", "Add to Home Screen"), SHARE = T("Dela", "Share"), MORE = T("Visa mer", "View More");
+    const home = { cap: T("Klart! Öppna <b>THH Cup</b> från hemskärmen", "Done! Open <b>THH Cup</b> from your Home Screen"), art: gHome };
+    const pushScene = { cap: T("Tryck på <b>Slå på notiser</b> när appen öppnas", "Tap <b>Turn on notifications</b> when the app opens"), art: gPush };
     const page = (left, right, top) => gPage + gBar(left, right, top);
 
     if (inApp) {
       const target = isIOS ? "Safari" : "Chrome";
       return { kind: "inapp", scenes: [
-        { cap: `Du är inne i en annan app. Tryck på menyn ${chip(isIOS ? dotsH : dotsIcon)}`, sub: "Den sitter oftast uppe till höger.", art: page("", gHot(isIOS ? dotsH : dotsIcon), true) },
-        { cap: `Välj <b>Öppna i ${target}</b> eller <b>Öppna i webbläsare</b>`, sub: "Då fortsätter guiden där.", art: gPage + gSheet(gRow(gGrey, "Uppdatera") + gRow(gGrey, `Öppna i ${target}`, true) + gRow(gGrey, "Kopiera länk")) },
+        { cap: `${T("Du är inne i en annan app. Tryck på menyn", "You are inside another app. Tap the menu")} ${chip(isIOS ? dotsH : dotsIcon)}`, sub: T("Den sitter oftast uppe till höger.", "It is usually at the top right."), art: page("", gHot(isIOS ? dotsH : dotsIcon), true) },
+        { cap: T(`Välj <b>Öppna i ${target}</b> eller <b>Öppna i webbläsare</b>`, `Choose <b>Open in ${target}</b> or <b>Open in browser</b>`), sub: T("Då fortsätter guiden där.", "The guide continues there."),
+          art: gPage + gSheet(gRow(gGrey, T("Uppdatera", "Refresh")) + gRow(gGrey, T(`Öppna i ${target}`, `Open in ${target}`), true) + gRow(gGrey, T("Kopiera länk", "Copy link"))) },
       ] };
     }
     if (isIOS) {
       const i = iosInfo(), scenes = [];
-      const share = { cap: `Tryck på <b>Dela</b> ${chip(shareIcon)}`, art: gPage + gSheet(gRow(shareIcon, "Dela", true) + gRow(gGrey, "Lägg till bokmärke") + gRow(gGrey, "Sök på sidan")) };
-      if (i.other && !i.canInstall) {
-        scenes.push({ cap: "Öppna sidan i <b>Safari</b>", sub: "Kopiera länken här nedanför och klistra in den i Safari.", art: page("", "", true) });
-      }
-      if (i.ipad && !i.other) scenes.push({ cap: `Tryck på <b>Dela</b> ${chip(shareIcon)} uppe till höger`, art: page("", gHot(shareIcon), true) });
-      else if (i.other && i.canInstall) scenes.push({ cap: `Tryck på <b>Dela</b> ${chip(shareIcon)} i adressfältet`, sub: "Syns den inte finns den i webbläsarens meny.", art: page("", gHot(shareIcon), true) });
-      else if (i.safari && i.v27) scenes.push({ cap: `Tryck på menyikonen ${chip(menuIcon)} i adressfältet`, sub: `Ser du ${chip(shareIcon)} direkt kan du trycka på den i stället.`, art: page(gHot(menuIcon), "") }, share);
-      else if (i.safari && i.modern) scenes.push({ cap: `Tryck på ${chip(dotsH)} längst ner till höger`, sub: `Ser du ${chip(shareIcon)} direkt kan du trycka på den i stället.`, art: page("", gHot(dotsH)) }, share);
-      else scenes.push({ cap: `Tryck på <b>Dela</b> ${chip(shareIcon)} längst ner`, sub: "Syns inte knappen? Tryck längst ner på skärmen.", art: gPage + `<div class="g-bar tools"><span>‹</span><span>›</span>${gHot(shareIcon)}${gGrey}${gGrey}</div>` });
-      scenes.push({ cap: `Välj <b>Lägg till på hemskärmen</b> ${chip(plusIcon)}`, sub: i.modern ? "Syns det inte? Tryck på <b>Visa mer</b> eller scrolla ner." : "Syns det inte? Scrolla ner i listan.",
-        art: gPage + gSheet(gRow(gGrey, "Kopiera") + gRow(gGrey, "Lägg till bokmärke") + gRow(plusIcon, "Lägg till på hemskärmen", true) + gRow(gGrey, "Skriv ut"), "tall") });
-      scenes.push({ cap: "Tryck på <b>Lägg till</b> uppe till höger", sub: i.modern ? "Låt <b>Öppna som webbapp</b> vara påslaget." : "",
-        art: gPage + gSheet(`<div class="g-addhead"><span>Avbryt</span>${gHot("Lägg till", "txt")}</div><div class="g-addapp"><img src="assets/icon-192.png" alt=""><b>THH Cup</b></div>${i.modern ? `<div class="g-row"><span>Öppna som webbapp</span><i class="g-toggle"></i></div>` : ""}`, "full") });
+      const direct = T(`Ser du ${chip(shareIcon)} direkt kan du trycka på den i stället.`, `If you already see ${chip(shareIcon)}, tap that instead.`);
+      const share = { cap: `${T("Tryck på", "Tap")} <b>${SHARE}</b> ${chip(shareIcon)}`, art: gPage + gSheet(gRow(shareIcon, SHARE, true) + gRow(gGrey, T("Lägg till bokmärke", "Add Bookmark")) + gRow(gGrey, T("Sök på sidan", "Find on Page"))) };
+      if (i.other && !i.canInstall) scenes.push({ cap: T("Öppna sidan i <b>Safari</b>", "Open this page in <b>Safari</b>"), sub: T("Kopiera länken här nedanför och klistra in den i Safari.", "Copy the link below and paste it into Safari."), art: page("", "", true) });
+      if (i.ipad && !i.other) scenes.push({ cap: T(`Tryck på <b>Dela</b> ${chip(shareIcon)} uppe till höger`, `Tap <b>Share</b> ${chip(shareIcon)} at the top right`), art: page("", gHot(shareIcon), true) });
+      else if (i.other && i.canInstall) scenes.push({ cap: T(`Tryck på <b>Dela</b> ${chip(shareIcon)} i adressfältet`, `Tap <b>Share</b> ${chip(shareIcon)} in the address bar`), sub: T("Syns den inte finns den i webbläsarens meny.", "If you don't see it, look in the browser menu."), art: page("", gHot(shareIcon), true) });
+      else if (i.safari && i.v27) scenes.push({ cap: T(`Tryck på menyikonen ${chip(menuIcon)} i adressfältet`, `Tap the menu icon ${chip(menuIcon)} in the address bar`), sub: direct, art: page(gHot(menuIcon), "") }, share);
+      else if (i.safari && i.modern) scenes.push({ cap: T(`Tryck på ${chip(dotsH)} längst ner till höger`, `Tap ${chip(dotsH)} at the bottom right`), sub: direct, art: page("", gHot(dotsH)) }, share);
+      else scenes.push({ cap: T(`Tryck på <b>Dela</b> ${chip(shareIcon)} längst ner`, `Tap <b>Share</b> ${chip(shareIcon)} at the bottom`), sub: T("Syns inte knappen? Tryck längst ner på skärmen.", "Can't see it? Tap the very bottom of the screen."), art: gPage + `<div class="g-bar tools"><span>‹</span><span>›</span>${gHot(shareIcon)}${gGrey}${gGrey}</div>` });
+      // iOS 26 och senare: delningsmenyn visar bara några val, resten ligger bakom "Visa mer" (pil ner)
+      if (i.modern) scenes.push({ cap: `${i.v27 ? T("Tryck på", "Tap") : T("Tryck eventuellt på", "You may need to tap")} <b>${MORE}</b> ${chip(downIcon)}`, sub: T(`Ser du <b>${ADD}</b> direkt kan du hoppa över det här.`, `If you already see <b>${ADD}</b>, skip this step.`),
+        art: gPage + gSheet(`${gApp("THH Team 16 Cup")}<div class="g-people">${"<em></em>".repeat(4)}</div><div class="g-acts"><span>${gGrey}<small>${T("Kopiera", "Copy")}</small></span><span>${gGrey}<small>${T("Bokmärke", "Bookmark")}</small></span><span>${gHot(downIcon, "round")}<small><b>${MORE}</b></small></span></div>`) });
+      scenes.push({ cap: `${T("Välj", "Choose")} <b>${ADD}</b> ${chip(plusIcon)}`, sub: i.modern ? T("Syns det inte? Scrolla ner i listan.", "Can't see it? Scroll down the list.") : T(`Syns det inte? Scrolla ner, eller tryck på <b>${MORE}</b> om det finns.`, `Can't see it? Scroll down, or tap <b>${MORE}</b> if it's there.`),
+        art: gPage + gSheet(gRow(gGrey, T("Kopiera", "Copy")) + gRow(gGrey, T("Lägg till bokmärke", "Add Bookmark")) + gRow(plusIcon, ADD, true) + gRow(gGrey, T("Skriv ut", "Print")), "tall") });
+      scenes.push({ cap: T("Tryck på <b>Lägg till</b> uppe till höger", "Tap <b>Add</b> at the top right"), sub: i.modern ? T("Låt <b>Öppna som webbapp</b> vara påslaget.", "Leave <b>Open as Web App</b> switched on.") : "",
+        art: gPage + gSheet(`<div class="g-addhead"><span>${T("Avbryt", "Cancel")}</span>${gHot(T("Lägg till", "Add"), "txt")}</div>${gApp("THH Cup")}${i.modern ? `<div class="g-row"><span>${T("Öppna som webbapp", "Open as Web App")}</span><i class="g-toggle"></i></div>` : ""}`, "full") });
       scenes.push(home);
       if (!i.ver || i.ver >= 16.04) scenes.push(pushScene);
       return { kind: "ios", copy: i.other && !i.canInstall, old: !!i.ver && i.ver < 16.04, scenes };
     }
+    const DROID = T("Lägg till på startskärmen", "Add to Home screen"), INST = T("Installera", "Install");
+    const confirmArt = gPage + `<div class="g-dim"></div><div class="g-ask">${gApp("THH Cup")}<span class="g-btn">${INST}${TAP}</span></div>`;
+    const last = [{ cap: T("Klart! Appen ligger bland dina andra appar", "Done! The app is with your other apps"), art: gHome }, { cap: T("Slå på notiser i nästa steg", "Turn on notifications in the next step"), art: gPush }];
     if (deferredPrompt) return { kind: "prompt", scenes: [
-      { cap: "Tryck på <b>Lägg till på hemskärmen</b> här nedanför", art: gPage + `<div class="g-ask low"><b>THH Team 16 Cup</b><span class="g-btn">Lägg till på hemskärmen${TAP}</span></div>` },
-      { cap: "Tryck på <b>Installera</b> när telefonen frågar", art: gPage + `<div class="g-dim"></div><div class="g-ask"><div class="g-addapp"><img src="assets/icon-192.png" alt=""><b>THH Team 16 Cup</b></div><span class="g-btn">Installera${TAP}</span></div>` },
-      { cap: "Klart! Appen ligger bland dina andra appar", art: gHome },
-      { cap: "Slå på notiser i nästa steg", art: gPush },
+      { cap: T("Tryck på <b>Lägg till på hemskärmen</b> här nedanför", "Tap <b>Add to Home screen</b> below"), art: gPage + `<div class="g-ask low"><b>THH Team 16 Cup</b><span class="g-btn">${T("Lägg till på hemskärmen", "Add to Home screen")}${TAP}</span></div>` },
+      { cap: T("Tryck på <b>Installera</b> när telefonen frågar", "Tap <b>Install</b> when your phone asks"), art: confirmArt }, ...last,
     ] };
     const samsung = /SamsungBrowser/.test(ua), firefox = /Firefox/.test(ua);
     return { kind: "android", scenes: [
-      samsung ? { cap: `Tryck på menyn ${chip(menuIcon)} längst ner till höger`, art: page("", gHot(menuIcon)) }
-        : { cap: `Tryck på menyn ${chip(dotsIcon)} ${firefox ? "vid adressfältet" : "uppe till höger"}`, art: page("", gHot(dotsIcon), true) },
-      { cap: "Välj <b>Lägg till på startskärmen</b> eller <b>Installera</b>", sub: samsung ? "I vissa versioner: <b>Lägg till sida</b> och sedan <b>Startskärm</b>." : "Scrolla ner i menyn om du inte ser det.",
-        art: gPage + gSheet(gRow(gGrey, "Bokmärken") + gRow(gGrey, "Historik") + gRow(plusIcon, "Lägg till på startskärmen", true) + gRow(gGrey, "Inställningar"), samsung ? "" : "menu") },
-      { cap: "Bekräfta med <b>Installera</b> eller <b>Lägg till</b>", art: gPage + `<div class="g-dim"></div><div class="g-ask"><div class="g-addapp"><img src="assets/icon-192.png" alt=""><b>THH Cup</b></div><span class="g-btn">Installera${TAP}</span></div>` },
-      { cap: "Klart! Appen ligger bland dina andra appar", art: gHome },
-      { cap: "Slå på notiser i nästa steg", art: gPush },
+      samsung ? { cap: T(`Tryck på menyn ${chip(menuIcon)} längst ner till höger`, `Tap the menu ${chip(menuIcon)} at the bottom right`), art: page("", gHot(menuIcon)) }
+        : { cap: `${T("Tryck på menyn", "Tap the menu")} ${chip(dotsIcon)} ${firefox ? T("vid adressfältet", "by the address bar") : T("uppe till höger", "at the top right")}`, art: page("", gHot(dotsIcon), true) },
+      { cap: `${T("Välj", "Choose")} <b>${DROID}</b> ${T("eller", "or")} <b>${INST}</b>`, sub: samsung ? T("I vissa versioner: <b>Lägg till sida</b> och sedan <b>Startskärm</b>.", "In some versions: <b>Add page to</b>, then <b>Home screen</b>.") : T("Scrolla ner i menyn om du inte ser det.", "Scroll down the menu if you don't see it."),
+        art: gPage + gSheet(gRow(gGrey, T("Bokmärken", "Bookmarks")) + gRow(gGrey, T("Historik", "History")) + gRow(plusIcon, DROID, true) + gRow(gGrey, T("Inställningar", "Settings")), samsung ? "" : "menu") },
+      { cap: T("Bekräfta med <b>Installera</b> eller <b>Lägg till</b>", "Confirm with <b>Install</b> or <b>Add</b>"), art: confirmArt }, ...last,
     ] };
   }
 
@@ -2151,7 +2151,7 @@
   async function guidePushOn() {
     const g = guide;
     g.busy = true; g.error = ""; drawGuide();
-    try { await pushOn(); pushState.checked = true; g.view = "done"; } catch (e) { g.error = e.message || "Det gick inte att slå på notiser."; }
+    try { await pushOn(); pushState.checked = true; g.view = "done"; } catch (e) { g.error = gLang === "sv" && e.message ? e.message : Notification.permission === "default" ? T("Du behöver trycka Tillåt för att få notiser.", "You need to tap Allow to get notifications.") : T("Det gick inte att slå på notiser.", "Notifications could not be turned on."); }
     g.busy = false;
     if (guide === g) drawGuide();
     if (location.hash !== "#funk") render();
@@ -2159,46 +2159,46 @@
 
   function guideBody() {
     const g = guide, f = g.flow;
-    const teamPick = () => `<label class="g-pick">Vilket lag vill du få notiser om?
-      <select class="select" data-g="team"><option value="">Välj lag (valfritt)</option>${Object.keys(C.groups).map((k) => `<optgroup label="${esc(C.groups[k].name)}">${
+    const teamPick = () => `<label class="g-pick">${T(`Vilket lag vill du få notiser om?`, `Which team do you want notifications for?`)}
+      <select class="select" data-g="team"><option value="">${T(`Välj lag (valfritt)`, `Choose team (optional)`)}</option>${Object.keys(C.groups).map((k) => `<optgroup label="${esc(C.groups[k].name)}">${
         Object.keys(C.teams).filter((id) => team(id).group === k).map((id) => `<option value="${id}"${isFav(id) ? " selected" : ""}>${esc(teamName(id))}</option>`).join("")}</optgroup>`).join("")}</select></label>`;
     if (g.view === "push") {
       const blocked = window.Notification && Notification.permission === "denied";
       return `<div class="g-bell" aria-hidden="true">🔔</div>
-        <h2 tabindex="-1">${isStandalone() ? "Sista steget: slå på notiser" : "Slå på notiser"}</h2>
-        <p>Få en notis 10 minuter före match, när det är lunch och om schemat ändras.</p>
-        ${blocked ? `<p class="funk-status err">Notiser är blockerade. Tillåt dem för appen i telefonens inställningar och öppna appen igen.</p>` : `${
-          g.pick || !getFavs().length ? teamPick() : `<p>Du följer <b>${getFavs().filter((id) => team(id)).map((id) => esc(teamName(id))).join(", ")}</b>.</p>`}
+        <h2 tabindex="-1">${isStandalone() ? T("Sista steget: slå på notiser", "Last step: turn on notifications") : T("Slå på notiser", "Turn on notifications")}</h2>
+        <p>${T(`Få en notis 10 minuter före match, när det är lunch och om schemat ändras.`, `Get notified 10 minutes before a game, at lunch time and if the schedule changes. Notifications are in Swedish.`)}</p>
+        ${blocked ? `<p class="funk-status err">${T(`Notiser är blockerade. Tillåt dem för appen i telefonens inställningar och öppna appen igen.`, `Notifications are blocked. Allow them for the app in your phone settings, then open the app again.`)}</p>` : `${
+          g.pick || !getFavs().length ? teamPick() : `<p>${T("Du följer", "You follow")} <b>${getFavs().filter((id) => team(id)).map((id) => esc(teamName(id))).join(", ")}</b>.</p>`}
         ${g.error ? `<p class="funk-status err">${esc(g.error)}</p>` : ""}
-        <button class="btn g-main" data-g="push-on" ${g.busy ? "disabled" : ""}>${g.busy ? "Slår på…" : "🔔 Slå på notiser"}</button>
-        <p class="muted g-small">Telefonen frågar om lov. Tryck på <b>Tillåt</b>.</p>`}
-        <button class="btn ghost g-main" data-g="close">${blocked ? "Stäng" : "Inte nu"}</button>`;
+        <button class="btn g-main" data-g="push-on" ${g.busy ? "disabled" : ""}>${g.busy ? T("Slår på…", "Turning on…") : `🔔 ${T("Slå på notiser", "Turn on notifications")}`}</button>
+        <p class="muted g-small">${T(`Telefonen frågar om lov. Tryck på <b>Tillåt</b>.`, `Your phone will ask for permission. Tap <b>Allow</b>.`)}</p>`}
+        <button class="btn ghost g-main" data-g="close">${blocked ? T("Stäng", "Close") : T("Inte nu", "Not now")}</button>`;
     }
     if (g.view === "done") {
       const on = pushIsOn();
-      return `<div class="g-bell ok" aria-hidden="true">✓</div><h2 tabindex="-1">Allt är klart!</h2>
-        <p>${on ? `Notiser är på${getFavs().length ? ` för <b>${getFavs().filter((id) => team(id)).map((id) => esc(teamName(id))).join(", ")}</b>` : ". Följ ett lag med ★ för att få notis före lagets matcher"}.` : "Öppna THH Cup från hemskärmen nästa gång."}</p>
-        <button class="btn g-main" data-g="close">Till appen</button>`;
+      return `<div class="g-bell ok" aria-hidden="true">✓</div><h2 tabindex="-1">${T(`Allt är klart!`, `All done!`)}</h2>
+        <p>${on ? `${T("Notiser är på", "Notifications are on")}${getFavs().length ? ` ${T("för", "for")} <b>${getFavs().filter((id) => team(id)).map((id) => esc(teamName(id))).join(", ")}</b>` : T(". Följ ett lag med ★ för att få notis före lagets matcher", ". Follow a team with ★ to get notified before its games")}.` : T("Öppna THH Cup från hemskärmen nästa gång.", "Open THH Cup from your home screen next time.")}</p>
+        <button class="btn g-main" data-g="close">${T("Till appen", "Go to the app")}</button>`;
     }
     const url = location.origin + location.pathname;
-    const actions = f.kind === "prompt" ? `<button class="btn g-main" data-g="install">${plusIcon} Lägg till på hemskärmen</button>`
-      : f.kind === "inapp" || f.copy ? `${f.kind === "inapp" && isAndroid ? `<a class="btn g-main" href="intent://${esc(location.host + location.pathname)}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end">Öppna i Chrome</a>` : ""}
-        <button class="btn ${isAndroid ? "ghost " : ""}g-main" data-g="copy">Kopiera länken</button>` : "";
-    const toPush = (f.kind === "prompt" || f.kind === "android") && canAskPush() && !pushIsOn() ? `<button class="btn ${f.kind === "prompt" ? "ghost " : ""}g-main" data-g="to-push">🔔 Slå på notiser direkt</button>` : "";
-    const oldNote = f.old ? `<p class="muted g-small">Notiser kräver iOS 16.4 eller senare. Appen fungerar ändå.</p>` : "";
-    if (g.view === "steps") return `<h2 tabindex="-1">${f.kind === "inapp" ? "Öppna i webbläsaren först" : "Nu är det din tur"}</h2>
+    const actions = f.kind === "prompt" ? `<button class="btn g-main" data-g="install">${plusIcon} ${T("Lägg till på hemskärmen", "Add to Home screen")}</button>`
+      : f.kind === "inapp" || f.copy ? `${f.kind === "inapp" && isAndroid ? `<a class="btn g-main" href="intent://${esc(location.host + location.pathname)}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end">${T("Öppna i Chrome", "Open in Chrome")}</a>` : ""}
+        <button class="btn ${isAndroid ? "ghost " : ""}g-main" data-g="copy">${T("Kopiera länken", "Copy link")}</button>` : "";
+    const toPush = (f.kind === "prompt" || f.kind === "android") && canAskPush() && !pushIsOn() ? `<button class="btn ${f.kind === "prompt" ? "ghost " : ""}g-main" data-g="to-push">🔔 ${T("Slå på notiser direkt", "Turn on notifications now")}</button>` : "";
+    const oldNote = f.old ? `<p class="muted g-small">${T(`Notiser kräver iOS 16.4 eller senare. Appen fungerar ändå.`, `Notifications need iOS 16.4 or later. The app still works.`)}</p>` : "";
+    if (g.view === "steps") return `<h2 tabindex="-1">${f.kind === "inapp" ? T("Öppna i webbläsaren först", "Open in your browser first") : T("Nu är det din tur", "Now it's your turn")}</h2>
       <ol class="g-steps">${f.scenes.map((s) => `<li><span>${s.cap}${s.sub ? `<small>${s.sub}</small>` : ""}</span></li>`).join("")}</ol>${oldNote}
       ${actions}${toPush}
-      <div class="g-foot"><button class="linkbtn" data-g="replay">Visa filmen igen</button><button class="linkbtn" data-g="close">Stäng</button></div>`;
+      <div class="g-foot"><button class="linkbtn" data-g="replay">${T(`Visa filmen igen`, `Watch again`)}</button><button class="linkbtn" data-g="close">${T("Stäng", "Close")}</button></div>`;
     const s = f.scenes[g.i];
     return `<div class="g-prog" aria-hidden="true">${f.scenes.map((_, n) => `<i class="${n < g.i ? "full" : n === g.i ? "run" : ""}"><b></b></i>`).join("")}</div>
-      <h2 tabindex="-1" class="g-title">${f.kind === "inapp" ? "Öppna i webbläsaren först" : "Så får du cupen som app"}</h2>
+      <h2 tabindex="-1" class="g-title">${f.kind === "inapp" ? T("Öppna i webbläsaren först", "Open in your browser first") : T("Så får du cupen som app", "Get the cup as an app")}</h2>
       <div class="g-phone" aria-hidden="true"><div class="g-screen">${s.art}</div></div>
       <div class="g-cap" aria-live="polite"><p><b class="g-num">${g.i + 1}</b><span>${s.cap}</span></p>${s.sub ? `<small>${s.sub}</small>` : ""}</div>
       ${actions}
-      <div class="g-ctrl"><button data-g="prev" ${g.i ? "" : "disabled"} aria-label="Föregående steg">‹</button>
-        <button data-g="pause" aria-label="${g.paused ? "Spela" : "Pausa"}">${g.paused ? "▶" : "❚❚"}</button>
-        <button data-g="next" aria-label="Nästa steg">›</button></div>`;
+      <div class="g-ctrl"><button data-g="prev" ${g.i ? "" : "disabled"} aria-label="${T("Föregående steg", "Previous step")}">‹</button>
+        <button data-g="pause" aria-label="${g.paused ? T("Spela", "Play") : T("Pausa", "Pause")}">${g.paused ? "▶" : "❚❚"}</button>
+        <button data-g="next" aria-label="${T("Nästa steg", "Next step")}">›</button></div>`;
   }
   function drawGuide() {
     let el = document.getElementById("guide");
@@ -2206,9 +2206,10 @@
     if (fresh) {
       el = document.createElement("div");
       el.id = "guide";
+      el.lang = gLang;
       el.setAttribute("role", "dialog");
       el.setAttribute("aria-modal", "true");
-      el.setAttribute("aria-label", "Lägg till appen och slå på notiser");
+      el.setAttribute("aria-label", T("Lägg till appen och slå på notiser", "Add the app and turn on notifications"));
       el.addEventListener("click", guideClick);
       el.addEventListener("change", (e) => { if (e.target.dataset.g === "team") { guide.pick = true; setFavs(e.target.value ? [e.target.value] : []); trackUsage(); if (location.hash !== "#funk") render(); } });
       el.addEventListener("keydown", (e) => {
@@ -2224,7 +2225,7 @@
     }
     el.className = guide.paused ? "paused" : "";
     el.dataset.view = guide.view;
-    el.innerHTML = `<div class="g-box"><button class="install-x" data-g="close" aria-label="Stäng">×</button>${guideBody()}</div>`;
+    el.innerHTML = `<div class="g-box"><button class="install-x" data-g="close" aria-label="${T("Stäng", "Close")}">×</button>${guideBody()}</div>`;
     const target = (prevView === guide.view && focused && el.querySelector(`[data-g="${focused}"]:not([disabled])`)) || (prevView !== guide.view && el.querySelector("h2"));
     if (target) target.focus({ preventScroll: true });
   }
@@ -2239,7 +2240,7 @@
     else if (act === "pause") { // rita inte om – då skulle scenen börja om från början
       guide.paused = !guide.paused;
       document.getElementById("guide").classList.toggle("paused", guide.paused);
-      b.textContent = guide.paused ? "▶" : "❚❚"; b.setAttribute("aria-label", guide.paused ? "Spela" : "Pausa");
+      b.textContent = guide.paused ? "▶" : "❚❚"; b.setAttribute("aria-label", guide.paused ? T("Spela", "Play") : T("Pausa", "Pause"));
     }
     else if (act === "replay") { guide.view = "film"; guide.i = 0; guide.paused = false; drawGuide(); }
     else if (act === "install") guideInstall();
@@ -2247,7 +2248,7 @@
     else if (act === "push-on") guidePushOn();
     else if (act === "copy") {
       const url = location.origin + location.pathname;
-      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { b.textContent = "Kopierad ✓"; }).catch(() => { prompt("Kopiera länken:", url); });
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => { b.textContent = T("Kopierad ✓", "Copied ✓"); }).catch(() => { prompt(T("Kopiera länken:", "Copy the link:"), url); });
     }
   }
 
