@@ -20,7 +20,7 @@ All data finns i `data.js`:
 Lägg till `?now=2027-01-09T10:05` i adressen för att se hur appen ser ut under cupdagen.
 
 ## Guiden för hemskärm och notiser
-Vid första besöket på mobilen visas en animerad guide (`guideFlow` i `app.js`) som anpassas efter telefon, iOS-version och webbläsare.
+Vid första besöket på mobilen visas en animerad guide (`guideFlow` i `app.js`) som anpassas efter telefon, iOS-version, webbläsare och språk (svenska, annars engelska).
 Den visas igen tidigast tre dagar efter att man stängt den, och kan alltid öppnas från Info → *Visa hur*.
 På iPhone går notiser bara att slå på när appen öppnats från hemskärmen, så frågan kommer vid första öppningen därifrån.
 
