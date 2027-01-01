@@ -1220,7 +1220,7 @@
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>Publicera</button>
         ${notifyBox()}
       </form>
-      ${m ? `<button class="btn ghost" id="delay-reset" style="margin-top:10px" ${funk.busy ? "disabled" : ""}>Tillbaka enligt schema</button>` : ""}
+      ${m ? `<button type="button" class="btn ghost" data-sms="${esc(smsDelayText(m))}" style="margin-top:10px">💬 SMS till lagledarna</button> <button class="btn ghost" id="delay-reset" style="margin-top:10px" ${funk.busy ? "disabled" : ""}>Tillbaka enligt schema</button>` : ""}
     </section>`;
   }
 
@@ -1275,8 +1275,57 @@
       <input class="select" type="password" name="p1" placeholder="Nytt lösenord (minst 8 tecken)" aria-label="Nytt lösenord" minlength="8" autocomplete="new-password" required style="flex:none">
       <input class="select" type="password" name="p2" placeholder="Samma lösenord igen" aria-label="Samma lösenord igen" minlength="8" autocomplete="new-password" required style="flex:none">
       <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Sparar…" : "Spara lösenordet"}</button></form>`;
+  // SMS till lagledarna: öppnar telefonens egen SMS-app med nummer och text ifyllda (inget skickas av appen).
+  const smsNumber = (p) => {
+    const t = String(p || ""), m = t.match(/(?:(?:\+|00)\s*46[\s\-]*(?:\(0\)[\s\-]*)?|0[\s\-]*)(7(?:[\s\-]*\d){8})(?!\d)/);
+    if (m) return "+46" + m[1].replace(/\D/g, "");
+    const d = t.replace(/[\s\-()]/g, "");
+    return /^\+(?!46)\d{8,15}$/.test(d) ? d : "";
+  };
+  // iPhone tar bara med alla mottagare i formen sms://open?addresses=…, Android vill ha numren direkt efter sms:
+  const smsHref = (nums, text) => {
+    const body = encodeURIComponent(text);
+    if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) return `sms://open?addresses=${nums.join(",")}&body=${body}`;
+    return `sms:${nums.join(",")}?body=${body}`;
+  };
+  const smsText = (text) => `${C.name}: ${text}\n\nSchema och info: ${appUrl()}`;
+  const smsDelayText = (m) => (m ? `Schemat ligger ${delayText(m)}. Alla tider i appen är uppdaterade, kolla er nästa match.` : "Matcherna går enligt ursprungliga tider igen. Kolla er nästa match i appen.");
+  function openSms(text) {
+    const old = document.getElementById("sms-dlg"); if (old) old.remove();
+    const people = (funk.smsTo || []).map((x) => ({ ...x, num: smsNumber(x.phone) })), can = people.filter((x) => x.num);
+    const done = new Set();
+    const dlg = document.createElement("dialog");
+    dlg.id = "sms-dlg"; dlg.setAttribute("aria-labelledby", "sms-title");
+    dlg.innerHTML = `<form method="dialog"><div class="sms-head"><h3 id="sms-title">💬 SMS till lagledarna</h3><button class="msg-x" aria-label="Stäng">×</button></div></form>
+      <label class="fl">Text<textarea class="select" rows="6">${esc(smsText(text))}</textarea></label>
+      <div class="sms-pick"><b>Mottagare</b><span><button type="button" class="linkbtn" data-all="1">Alla</button> <button type="button" class="linkbtn" data-all="">Inga</button></span></div>
+      <div class="sms-list">${people.map((x, i) => `<label class="fl-check${x.num ? "" : " off"}"><input type="checkbox" value="${i}" ${x.num ? "checked" : "disabled"}>${avatar(x.team)}<span>${esc(x.role)}<small>${esc([x.name, x.num ? x.phone : "mobilnummer saknas"].filter(Boolean).join(" · "))}</small></span><i></i></label>`).join("")}</div>
+      <div class="sms-mode"><label class="fl-check"><input type="radio" name="sms-mode" value="all" checked><span>Ett SMS till alla<small>Kan bli en gruppchatt där alla ser varandras nummer</small></span></label>
+        <label class="fl-check"><input type="radio" name="sms-mode" value="one"><span>Ett SMS i taget<small>Ingen ser de andras nummer</small></span></label></div>
+      <a class="btn sms-go"></a><p class="muted sms-note"></p>`;
+    document.body.appendChild(dlg);
+    const go = dlg.querySelector(".sms-go"), ta = dlg.querySelector("textarea"), note = dlg.querySelector(".sms-note");
+    const boxes = [...dlg.querySelectorAll(".sms-list input")];
+    const one = () => dlg.querySelector("[name=sms-mode]:checked").value === "one";
+    const picked = () => boxes.filter((b) => b.checked).map((b) => people[+b.value]);
+    const next = () => picked().find((x) => !done.has(x));
+    function update() {
+      const p = picked(), n = next(), body = ta.value.trim();
+      boxes.forEach((b) => { b.closest("label").querySelector("i").textContent = one() && done.has(people[+b.value]) ? "✓ öppnat" : ""; });
+      const to = one() ? (n ? [n] : []) : p;
+      if (to.length && body) go.href = smsHref([...new Set(to.map((x) => x.num))], body); else go.removeAttribute("href");
+      go.textContent = !can.length ? "Inga mobilnummer" : !p.length ? "Välj mottagare" : !body ? "Skriv en text" : !one() ? `Öppna SMS till ${p.length} lagledare` : n ? `Öppna SMS till ${n.role} (${p.filter((x) => done.has(x)).length + 1} av ${p.length})` : "Alla är öppnade ✓";
+      note.textContent = "Telefonens SMS-app öppnas med allt ifyllt. Inget skickas förrän du trycker på skicka där." + (/iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent) ? "" : " På en dator kan det krävas att mobilen är kopplad, så gör det helst från mobilen.");
+    }
+    go.addEventListener("click", () => { if (!go.hasAttribute("href")) return; if (one()) { const n = next(); setTimeout(() => { done.add(n); update(); }, 300); } });
+    dlg.querySelectorAll("[data-all]").forEach((b) => b.addEventListener("click", () => { boxes.forEach((x) => { x.checked = !!b.dataset.all && !x.disabled; }); update(); }));
+    dlg.addEventListener("input", (e) => { if (e.target === ta || e.target.name === "sms-mode") done.clear(); update(); });
+    dlg.addEventListener("close", () => dlg.remove());
+    window.addEventListener("hashchange", () => dlg.remove(), { once: true });
+    update(); dlg.showModal();
+  }
   function funkMessagesSection() {
-    const status = funk.msgStatus ? `<p class="funk-status${funk.msgError ? " err" : ""}">${esc(funk.msgStatus)}</p>` : "";
+    const status = funk.msgStatus ? `<p class="funk-status${funk.msgError ? " err" : ""}">${esc(funk.msgStatus)}</p>${funk.smsOffer && msgOpen() ? `<button type="button" class="btn sms-offer" data-sms="${esc(funk.smsOffer)}">💬 Skicka även som SMS till lagledarna</button>` : ""}` : "";
     const box = (title, body) => `<section class="card info-card funk-msg"><h3>${title}</h3>${body}${status}</section>`;
     if (funk.lock === undefined || (funk.lock && !funk.lock.set && funk.token === undefined)) return box("📣 Meddelanden", `<p class="muted" style="margin:0">Laddar…</p>`);
     if (!funk.lock) return box("📣 Meddelanden", `<p class="muted" style="margin:0 0 10px">Kunde inte nå notistjänsten just nu.</p><button class="btn ghost" id="msg-retry">Försök igen</button>`);
@@ -1294,6 +1343,7 @@
       </form>${status}
       <div class="funk-list" style="margin-top:12px">${messages.length ? messages.map((m) => `<div class="funk-row msg-row${lvl(m).cls}">
         <button type="button" class="funk-team msg-edit" data-edit="${esc(m.id)}" title="Tryck för att använda texten igen" ${funk.busy ? "disabled" : ""}><span><b>${lvl(m).ico} ${msgLabel(m)} · kl ${clock(m.time)} <span class="msg-pen">↻ Använd igen</span></b><small>${esc(m.text)}</small></span></button>
+        <button type="button" class="btn ghost" data-sms="${esc(m.text)}">💬 SMS</button>
         <button class="btn ghost" data-del="${esc(m.id)}" ${funk.busy ? "disabled" : ""}>Ta bort</button></div>`).join("") : `<p class="muted" style="margin:0">Inga meddelanden publicerade just nu.</p>`}</div>
       ${messages.length ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Tryck på ett meddelande för att använda texten igen – den hamnar i rutan ovan där du kan ändra den innan du publicerar den som ett nytt meddelande.</p>` : ""}
       <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter. Ligger schemat före eller efter? Använd <b>Tidsjustering av schemat</b> ovan – då flyttas tiderna i appen automatiskt.</p>
@@ -1307,12 +1357,15 @@
         <p>Välj ett eget lösenord för meddelanden, notiser och tidsjustering. Därefter kan bara den som har lösenordet skicka. Du behöver engångskoden.</p>${pwForm(true)}</details>`}</section>`;
   }
   function bindFunkMessages() {
-    const run = async (fn, okText) => {
-      funk.busy = true; funk.msgStatus = ""; funk.msgError = false; render();
+    // sms = texten som erbjuds som SMS när publiceringen är klar (även om bara notisen misslyckades)
+    const run = async (fn, okText, sms) => {
+      funk.busy = true; funk.msgStatus = ""; funk.msgError = false; funk.smsOffer = ""; render();
       try { const res = await fn(); funk.msgStatus = typeof okText === "function" ? okText(res) : okText; }
       catch (e) { funk.msgStatus = e.message || "Något gick fel."; funk.msgError = true; }
+      if (sms && (!funk.msgError || funk.msgStatus.startsWith("Publicerat"))) funk.smsOffer = sms;
       funk.busy = false; render();
     };
+    app.querySelectorAll("[data-sms]").forEach((b) => b.addEventListener("click", () => openSms(b.dataset.sms)));
     const tf = document.getElementById("token-form");
     if (tf) tf.addEventListener("submit", (ev) => { ev.preventDefault(); const token = new FormData(tf).get("token");
       run(() => funkPushApi("/msg/token", { token }), "GitHub-nyckeln är bytt."); });
@@ -1336,14 +1389,14 @@
       const notify = !!fd.get("notify");
       if (!confirm(`Publicera att schemat ligger ${delayText(v)}?\n\nAlla kommande tider i appen flyttas ${Math.abs(v)} min för alla besökare.${notify ? "\nEn notis skickas till alla som har notiser på." : ""}`)) return;
       run(async () => { await funkSetDelay(v); if (notify) return notifyOrWarn(() => funkNotify("⏱ Tidsjustering", `Schemat ligger ${delayText(v)}. Kolla din nästa match i appen.`, "./#schema")); },
-        (n) => `Publicerat: schemat ligger ${delayText(v)}. Syns för alla inom ca 1–2 minuter.${sentText(n)}`);
+        (n) => `Publicerat: schemat ligger ${delayText(v)}. Syns för alla inom ca 1–2 minuter.${sentText(n)}`, smsDelayText(v));
     });
     const dr = document.getElementById("delay-reset");
     if (dr) dr.addEventListener("click", () => {
       const cb = df && df.querySelector("[name=notify]"), notify = !!(cb && cb.checked);
       if (!confirm(`Återställ alla tider till ursprungligt schema?${notify ? "\nEn notis skickas till alla som har notiser på." : ""}`)) return;
       run(async () => { await funkSetDelay(0); if (notify) return notifyOrWarn(() => funkNotify("⏱ Tillbaka enligt schema", "Matcherna går enligt ursprungliga tider igen. Kolla din nästa match i appen.", "./#schema")); },
-        (n) => `Tiderna är tillbaka enligt ursprungligt schema.${sentText(n)}`);
+        (n) => `Tiderna är tillbaka enligt ursprungligt schema.${sentText(n)}`, smsDelayText(0));
     });
     const mf = document.getElementById("msg-form");
     const setPh = () => { const ta = mf && mf.querySelector("textarea"), r = mf && mf.querySelector("[name=level]:checked"); if (ta && r) ta.placeholder = MSG_PH[r.value] || MSG_PH.info; };
@@ -1356,7 +1409,7 @@
       const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, level, time: new Date().toISOString() };
       run(async () => { if (funk.lock.set) await msgPublish({ op: "add", text, level }); else await funkChangeMessages((list) => [m].concat(list), `Meddelande: ${text.slice(0, 60)}`);
           if (notify) return notifyOrWarn(() => funkNotify(MSG_LEVELS[level].push, text, "./#hem")); },
-        (n) => `Publicerat! Syns för alla inom ca 1–2 minuter.${sentText(n)}`);
+        (n) => `Publicerat! Syns för alla inom ca 1–2 minuter.${sentText(n)}`, text);
     });
     app.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => {
       const m = messages.find((x) => x.id === b.dataset.edit), ta = mf && mf.querySelector("textarea");
@@ -1458,6 +1511,7 @@
     const contacts = (D.contacts || []).concat(clubs.filter((c) => cd(c.club).contact || cd(c.club).email || cd(c.club).phone)
       .map((c) => { const r = phoneFor(c.club);
         return { name: cd(c.club).contact || "", role: cname(c.club), club: c.club, email: cd(c.club).email, phone: cd(c.club).phone || (r && r.phone) || "", listed: !!(signups[c.club] || {}).phone, reply: r, editable: true }; }));
+    funk.smsTo = contacts.filter((x) => x.editable).map((x) => ({ name: x.name, role: x.role, phone: x.phone, team: clubs.find((c) => c.club === x.club).ids[0] }));
     const ph = funk.phones && funk.phones.phones ? funk.phones : null;
     const withPhone = contacts.filter((x) => x.editable && x.phone).length, clubContacts = contacts.filter((x) => x.editable).length;
 
