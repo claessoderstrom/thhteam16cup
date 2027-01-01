@@ -32,6 +32,7 @@ så hämtar alla telefoner den nya versionen direkt.
 
 Funktionärer publicerar meddelanden från funktionärssidan (`#funk`). De sparas i `messages.json`
 i repot via GitHubs API och visas som en banner för alla (appen hämtar filen varje minut).
+Varje meddelande har en **Dela**-knapp som öppnar telefonens delningsmeny med texten och en länk till appen.
 
 Första gången behövs en GitHub-nyckel (fine-grained personal access token) med
 **Contents: Read and write** för bara det här repot. Den klistras in på funktionärssidan och
