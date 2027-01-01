@@ -19,7 +19,7 @@
 //   GET  /lunch?at=ISO-tid                         – (admin) lunchnotisernas läge (provkörning, skickar inget)
 // Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
 // data.js med tools/build-notify.mjs) och messages.json (tidsjusteringen) från appens adress och skickar
-// "🍽️ Lunch" ca 5 min före varje sittning, en gång per sittning. Matchnotiser ("🏒 THH 1 spelar kl 10:18")
+// "🍽️ Lunch" ca 5 min före varje sittning, en gång per sittning. Matchnotiser ("🏒 Plan 2 kl 10:18: THH 1")
 // går 10 min före varje omgång, bara till telefoner som följer något av lagen. Fasta notiser (scheduled i
 // notify.json, t.ex. välkomstnotisen kl 07:55) går till alla. Gör bara något på cupdagen (CUP_DATE).
 //
@@ -232,20 +232,27 @@ export function matchMessage(cfg, it) {
   const team = (id) => ({ id, name: (cfg.names || {})[id] || id, icon: (cfg.icons || {})[id] });
   return { title: `🏒 Match kl ${it.start}`, body: "Snart match!", url: "./#schema", tag: it.key, requireTeams: true,
     teams: it.games.flatMap((g) => [g.home, g.away]),
-    match: { start: it.start, lead: cfg.matchLead || 10, games: it.games.map((g) => ({ plan: g.plan, home: team(g.home), away: team(g.away) })) } };
+    match: { start: it.start, lead: cfg.matchLead || 10, no: it.no, games: it.games.map((g) => ({ plan: g.plan, entrance: g.entrance, home: team(g.home), away: team(g.away) })) } };
 }
-// Personlig matchnotis för lagen telefonen följer (null = telefonen följer inget av lagen).
+// Personlig matchnotis för lagen telefonen följer (null = telefonen följer inget av lagen). Plan, motståndare och
+// sida står först. Trycker man på notisen öppnas den animerade kartan i appen (#match/omgång-plan).
 export function personalizeMatch(msg, sub) {
-  const f = (sub.teams || []), M = msg.match, mine = [], parts = [];
+  const f = (sub.teams || []), M = msg.match, games = [];
   for (const g of M.games) {
-    const h = f.includes(g.home.id), a = f.includes(g.away.id);
-    if (h && a) { mine.push(g.home, g.away); parts.push(`${g.home.name} och ${g.away.name} möts på plan ${g.plan}`); }
-    else if (h || a) { const me = h ? g.home : g.away, opp = h ? g.away : g.home; mine.push(me); parts.push(`${me.name} på plan ${g.plan} mot ${opp.name}`); }
+    const mine = [g.home, g.away].filter((t) => f.includes(t.id));
+    if (mine.length) games.push({ g, mine, opp: mine[0] === g.home ? g.away : g.home });
   }
-  if (!mine.length) return null;
-  const names = listText(mine.map((x) => x.name));
-  return { ...msg, title: `🏒 ${names} spelar kl ${M.start}`, icon: mine[0].icon,
-    body: `Nu är det bara ${M.lead} min kvar tills ${names} ska spela${parts.length === 1 && mine.length === 1 ? ` – plan ${parts[0].split(" på plan ")[1]}.` : ` (${parts.join(", ")}).`} Se till att du har handlat kaffe eller annat du är sugen på som du kan avnjuta under matchen ☕` };
+  if (!games.length) return null;
+  const atEntrance = (g, t) => g.entrance === t.id;
+  const side = (g, t) => (atEntrance(g, t) ? "sidan mot entré & försäljning" : "sidan mot båsen");
+  const { g, mine, opp } = games[0], one = games.length === 1;
+  const line = (x) => `${x.mine[0].name} möter ${x.opp.name}${one ? "" : ` på plan ${x.g.plan}`}${x.g.entrance ? ` och har ${side(x.g, x.mine[0])}` : ""}.`;
+  const names = listText(games.flatMap((x) => x.mine.map((t) => t.name)));
+  return { ...msg, icon: mine[0].icon,
+    title: one ? `🏒 Plan ${g.plan} kl ${M.start}: ${names}` : `🏒 Kl ${M.start}: ${names}`,
+    body: `${games.map(line).join(" ")} Tryck för att se kartan. ${M.lead} min kvar – hinn köpa kaffe ☕`,
+    url: M.no ? `./#match/${M.no}${one ? `-${g.plan}` : ""}` : msg.url,
+    ...(one && mine.length === 1 && g.entrance ? { image: `assets/notify/karta-plan${g.plan}-${atEntrance(g, mine[0]) ? "entre" : "bas"}.png` } : {}) };
 }
 async function createMsg(env, m, trusted) {
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

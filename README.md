@@ -24,6 +24,13 @@ Vid första besöket på mobilen visas en animerad guide (`guideFlow` i `app.js`
 Den visas igen tidigast tre dagar efter att man stängt den, och kan alltid öppnas från Info → *Visa hur*.
 På iPhone går notiser bara att slå på när appen öppnats från hemskärmen, så frågan kommer vid första öppningen därifrån.
 
+## Matchkartan
+Matchnotisen säger plan, motståndare och sida. Ett tryck öppnar `#match/<omgång>-<plan>`, där en animerad karta visar planen
+och lagens sidor (`viewMatch` i `app.js`). Regeln för sidorna är `entranceTeam` i `data.js`: THH har alltid sidan mot entrén,
+annars laget som står först i schemat. Efter ändring: kör `node tools/build-notify.mjs` och ladda upp `tools/push-worker.js`
+om notistexten ändrats. På Android visas också en kartbild i notisen (`assets/notify/karta-*.png`, byggs med
+`node tools/build-maps.mjs`, kräver Playwright).
+
 ## Ny version
 När du ändrar filer: höj versionsnumret `?v=` i `index.html` och `CACHE` i `sw.js`,
 så hämtar alla telefoner den nya versionen direkt.

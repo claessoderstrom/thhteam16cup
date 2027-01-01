@@ -1,4 +1,4 @@
-// Bygger notify.json (lunchsittningarna) från data.js. Notistjänsten (tools/push-worker.js) läser
+// Bygger notify.json (lunchsittningarna, omgångarna och lagens sidor) från data.js. Notistjänsten (tools/push-worker.js) läser
 // filen från appens adress och skickar lunchnotiser automatiskt 5 min före varje sittning.
 // Kör efter ändringar av luncherna i data.js:  node tools/build-notify.mjs
 import fs from "node:fs";
@@ -27,7 +27,7 @@ const out = {
   names: Object.fromEntries(Object.keys(C.teams).map((t) => [t, teamName(t)])),
   icons: Object.fromEntries(Object.keys(C.teams).map((t) => [t, `assets/notify/${slug(C.teams[t].club)}.png`])),
   rounds: C.schedule.filter((e) => e.type === "round").map((e) => ({
-    key: "round-" + e.no, no: e.no, start: e.start, end: e.end, games: e.games.map(([plan, , home, away]) => ({ plan, home, away })),
+    key: "round-" + e.no, no: e.no, start: e.start, end: e.end, games: e.games.map(([plan, , home, away]) => ({ plan, home, away, entrance: C.entranceTeam(home, away) })),
   })),
 };
 fs.writeFileSync(new URL("notify.json", root), JSON.stringify(out, null, 2) + "\n");

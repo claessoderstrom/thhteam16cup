@@ -172,12 +172,14 @@
         {
           "plan": 1,
           "home": "knivsta1",
-          "away": "nykoping1"
+          "away": "nykoping1",
+          "entrance": "knivsta1"
         },
         {
           "plan": 2,
           "home": "alta1",
-          "away": "haninge2"
+          "away": "haninge2",
+          "entrance": "alta1"
         }
       ]
     },
@@ -190,12 +192,14 @@
         {
           "plan": 1,
           "home": "vallentuna2",
-          "away": "vasby1"
+          "away": "vasby1",
+          "entrance": "vallentuna2"
         },
         {
           "plan": 2,
           "home": "thh3",
-          "away": "viggbyholm2"
+          "away": "viggbyholm2",
+          "entrance": "thh3"
         }
       ]
     },
@@ -208,12 +212,14 @@
         {
           "plan": 1,
           "home": "jarna1",
-          "away": "alta1"
+          "away": "alta1",
+          "entrance": "jarna1"
         },
         {
           "plan": 2,
           "home": "thh2",
-          "away": "knivsta1"
+          "away": "knivsta1",
+          "entrance": "thh2"
         }
       ]
     },
@@ -226,12 +232,14 @@
         {
           "plan": 1,
           "home": "nykoping1",
-          "away": "vasby1"
+          "away": "vasby1",
+          "entrance": "nykoping1"
         },
         {
           "plan": 2,
           "home": "haninge2",
-          "away": "thh3"
+          "away": "thh3",
+          "entrance": "thh3"
         }
       ]
     },
@@ -244,12 +252,14 @@
         {
           "plan": 1,
           "home": "viggbyholm2",
-          "away": "jarna1"
+          "away": "jarna1",
+          "entrance": "viggbyholm2"
         },
         {
           "plan": 2,
           "home": "thh2",
-          "away": "vallentuna2"
+          "away": "vallentuna2",
+          "entrance": "thh2"
         }
       ]
     },
@@ -262,12 +272,14 @@
         {
           "plan": 1,
           "home": "vasby1",
-          "away": "knivsta1"
+          "away": "knivsta1",
+          "entrance": "vasby1"
         },
         {
           "plan": 2,
           "home": "alta1",
-          "away": "thh3"
+          "away": "thh3",
+          "entrance": "thh3"
         }
       ]
     },
@@ -280,12 +292,14 @@
         {
           "plan": 1,
           "home": "haninge2",
-          "away": "jarna1"
+          "away": "jarna1",
+          "entrance": "haninge2"
         },
         {
           "plan": 2,
           "home": "nykoping1",
-          "away": "vallentuna2"
+          "away": "vallentuna2",
+          "entrance": "nykoping1"
         }
       ]
     },
@@ -298,12 +312,14 @@
         {
           "plan": 1,
           "home": "viggbyholm2",
-          "away": "alta1"
+          "away": "alta1",
+          "entrance": "viggbyholm2"
         },
         {
           "plan": 2,
           "home": "vasby1",
-          "away": "thh2"
+          "away": "thh2",
+          "entrance": "thh2"
         }
       ]
     },
@@ -316,12 +332,14 @@
         {
           "plan": 1,
           "home": "knivsta1",
-          "away": "vallentuna2"
+          "away": "vallentuna2",
+          "entrance": "knivsta1"
         },
         {
           "plan": 2,
           "home": "jarna1",
-          "away": "thh3"
+          "away": "thh3",
+          "entrance": "thh3"
         }
       ]
     },
@@ -334,12 +352,14 @@
         {
           "plan": 1,
           "home": "haninge2",
-          "away": "viggbyholm2"
+          "away": "viggbyholm2",
+          "entrance": "haninge2"
         },
         {
           "plan": 2,
           "home": "nykoping1",
-          "away": "thh2"
+          "away": "thh2",
+          "entrance": "thh2"
         }
       ]
     },
@@ -352,12 +372,14 @@
         {
           "plan": 1,
           "home": "foc1",
-          "away": "vasby2"
+          "away": "vasby2",
+          "entrance": "foc1"
         },
         {
           "plan": 2,
           "home": "jarna2",
-          "away": "viggbyholm1"
+          "away": "viggbyholm1",
+          "entrance": "jarna2"
         }
       ]
     },
@@ -370,12 +392,14 @@
         {
           "plan": 1,
           "home": "dif1",
-          "away": "haninge1"
+          "away": "haninge1",
+          "entrance": "dif1"
         },
         {
           "plan": 2,
           "home": "jarna3",
-          "away": "vallentuna1"
+          "away": "vallentuna1",
+          "entrance": "jarna3"
         }
       ]
     },
@@ -388,12 +412,14 @@
         {
           "plan": 1,
           "home": "vasby2",
-          "away": "jarna2"
+          "away": "jarna2",
+          "entrance": "vasby2"
         },
         {
           "plan": 2,
           "home": "viggbyholm1",
-          "away": "foc1"
+          "away": "foc1",
+          "entrance": "viggbyholm1"
         }
       ]
     },
@@ -406,12 +432,14 @@
         {
           "plan": 1,
           "home": "dif1",
-          "away": "jarna3"
+          "away": "jarna3",
+          "entrance": "dif1"
         },
         {
           "plan": 2,
           "home": "haninge1",
-          "away": "vallentuna1"
+          "away": "vallentuna1",
+          "entrance": "haninge1"
         }
       ]
     },
@@ -424,12 +452,14 @@
         {
           "plan": 1,
           "home": "vasby2",
-          "away": "viggbyholm1"
+          "away": "viggbyholm1",
+          "entrance": "vasby2"
         },
         {
           "plan": 2,
           "home": "thh1",
-          "away": "foc1"
+          "away": "foc1",
+          "entrance": "thh1"
         }
       ]
     },
@@ -442,12 +472,14 @@
         {
           "plan": 1,
           "home": "vallentuna1",
-          "away": "dif1"
+          "away": "dif1",
+          "entrance": "vallentuna1"
         },
         {
           "plan": 2,
           "home": "haninge1",
-          "away": "jarna2"
+          "away": "jarna2",
+          "entrance": "haninge1"
         }
       ]
     },
@@ -460,12 +492,14 @@
         {
           "plan": 1,
           "home": "jarna3",
-          "away": "viggbyholm1"
+          "away": "viggbyholm1",
+          "entrance": "jarna3"
         },
         {
           "plan": 2,
           "home": "thh1",
-          "away": "vasby2"
+          "away": "vasby2",
+          "entrance": "thh1"
         }
       ]
     },
@@ -478,12 +512,14 @@
         {
           "plan": 1,
           "home": "jarna2",
-          "away": "vallentuna1"
+          "away": "vallentuna1",
+          "entrance": "jarna2"
         },
         {
           "plan": 2,
           "home": "foc1",
-          "away": "dif1"
+          "away": "dif1",
+          "entrance": "foc1"
         }
       ]
     },
@@ -496,12 +532,14 @@
         {
           "plan": 1,
           "home": "viggbyholm1",
-          "away": "haninge1"
+          "away": "haninge1",
+          "entrance": "viggbyholm1"
         },
         {
           "plan": 2,
           "home": "jarna3",
-          "away": "thh1"
+          "away": "thh1",
+          "entrance": "thh1"
         }
       ]
     },
@@ -514,12 +552,14 @@
         {
           "plan": 1,
           "home": "vallentuna1",
-          "away": "vasby2"
+          "away": "vasby2",
+          "entrance": "vallentuna1"
         },
         {
           "plan": 2,
           "home": "dif1",
-          "away": "jarna2"
+          "away": "jarna2",
+          "entrance": "dif1"
         }
       ]
     },
@@ -532,12 +572,14 @@
         {
           "plan": 1,
           "home": "foc1",
-          "away": "jarna3"
+          "away": "jarna3",
+          "entrance": "foc1"
         },
         {
           "plan": 2,
           "home": "haninge1",
-          "away": "thh1"
+          "away": "thh1",
+          "entrance": "thh1"
         }
       ]
     }

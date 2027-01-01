@@ -136,6 +136,12 @@ window.CUP = {
   // Tillåtna färger: Röd, Vit, Gul, Grön, Lila, Blå, Svart, Orange, Grå, Ljusblå
   // Hemmaklubben spelar i sitt primära ställ (rött) i alla matcher om det går – andra lag byter hellre.
   homeClub: "THH",
+  // Sida på planen (spelet går på tvären, ett mål vid varje långsida). THH har alltid sidan mot entrén & försäljningen.
+  // I övriga matcher gäller laget som står först i schemat. Det andra laget har sidan mot båsen.
+  // Ändras regeln: kör "node tools/build-notify.mjs" (matchnotiserna läser sidan ur notify.json).
+  entranceTeam(home, away) {
+    return this.teams[away].club === this.homeClub && this.teams[home].club !== this.homeClub ? away : home;
+  },
   jerseys: {
     "THH": ["Röd", "Vit"],
     "Djurgårdens IF": ["Gul", "Vit"],
