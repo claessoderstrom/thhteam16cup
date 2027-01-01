@@ -47,6 +47,7 @@ const BATCH = 10;
 const SITE = "https://claessoderstrom.github.io/thhteam16cup/";
 const SELF = "https://thh-cup-push.thhcup.workers.dev";
 const CUP_DATE = "2027-01-09";
+const CUP_MAILBOX = "thhteam16cup@thhteam16.onmicrosoft.com"; // påminnelsen 1 januari skickades härifrån
 const GH_REPO = "claessoderstrom/thhteam16cup";
 
 // ---------- meddelandelösenord ----------
@@ -299,8 +300,8 @@ async function graphToken(env) {
   if (!r.ok || !j.access_token) throw new Error("Inloggning mot Microsoft misslyckades: " + (j.error_description || j.error || r.status));
   return j.access_token;
 }
-async function graph(env, token, path, opts = {}) {
-  const r = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(env.MAILBOX) + path, {
+async function graph(env, token, path, { box, ...opts } = {}) {
+  const r = await fetch("https://graph.microsoft.com/v1.0/users/" + encodeURIComponent(box || env.MAILBOX) + path, {
     ...opts, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(opts.headers || {}) } });
   if (!r.ok) { const t = await r.text(); throw new Error(`Graph ${r.status}: ${t.slice(0, 300)}`); }
   return r.status === 202 || r.status === 204 ? null : r.json();
@@ -329,9 +330,15 @@ async function pollReplies(env) {
   if (!camp || !camp.since) return { skipped: "inget utskick gjort ännu" };
   const token = await graphToken(env);
   const q = `/mailFolders/inbox/messages?$filter=receivedDateTime ge ${camp.since}&$orderby=receivedDateTime desc&$top=50&$select=id,from,subject,receivedDateTime,uniqueBody,body`;
-  const list = await graph(env, token, q, { headers: { Prefer: 'outlook.body-content-type="text"' } });
+  // Svaren kan komma till båda brevlådorna. Kan den ena inte läsas läses den andra ändå.
+  const mails = [], errors = [];
+  for (const box of [...new Set([env.MAILBOX, CUP_MAILBOX].map(normEmail))]) {
+    try { const l = await graph(env, token, q, { box, headers: { Prefer: 'outlook.body-content-type="text"' } }); mails.push(...((l && l.value) || [])); }
+    catch (e) { console.log("mail", box, e && e.message); errors.push(`${box}: ${e && e.message}`); }
+  }
+  if (errors.length && !mails.length) throw new Error(errors.join(" | "));
   const out = [];
-  for (const m of (list && list.value) || []) {
+  for (const m of mails) {
     if (await env.SUBS.get("mailseen:" + m.id)) continue;
     const from = normEmail(m.from && m.from.emailAddress && m.from.emailAddress.address);
     const subj = String(m.subject || "");
@@ -353,7 +360,7 @@ async function pollReplies(env) {
   }
   await fillMobiles(env, token).catch((e) => console.log("sharepoint", e && e.message));
   await env.SUBS.put("mail:lastpoll", new Date().toISOString());
-  return { checked: ((list && list.value) || []).length, saved: out };
+  return { checked: mails.length, saved: out, ...(errors.length ? { errors } : {}) };
 }
 
 // ---------- Anmälningslistan i SharePoint ----------
