@@ -1544,7 +1544,7 @@
   }
 
   // ---------- arbetsschemat för föräldrarna (#funk/arbete) ----------
-  // Hämtas från notistjänsten (/work), som läser Excel-filen i SharePoint. Namnen finns bara bakom inloggningen.
+  // Hämtas från notistjänsten (/work), som läser listan Arbetsschema i SharePoint. Namnen finns bara bakom inloggningen.
   // Det valda namnet och senast hämtade schemat sparas i telefonen (för dålig täckning) och tas bort vid utloggning.
   const WORK_FAV = "thhcup.workNames", WORK_CACHE = "thhcup.workCache";
   const readLS = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -1618,7 +1618,7 @@
     const w = workData(), favs = workFavs(), names = workNames(), head = `<h3>📋 Arbetsschema</h3>`;
     if (!w) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${funk.workOffline || !PUSH || !pushKey() ? "Schemat kunde inte hämtas just nu. Försök igen om en stund." : "Hämtar schemat…"}</p></section>`;
     if (!w.shifts.length) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${w.error ? `Schemat kunde inte läsas: ${esc(w.error)}` : "Schemat är inte klart än. Det visas här så fort det är på plats."}</p></section>`;
-    const stale = funk.workOffline ? "Ingen kontakt just nu, så det senast hämtade schemat visas." : w.error ? `Excel-filen kunde inte läsas, så det senast hämtade schemat visas. ${esc(w.error)}` : "";
+    const stale = funk.workOffline ? "Ingen kontakt just nu, så det senast hämtade schemat visas." : w.error ? `SharePoint-listan kunde inte läsas, så det senast hämtade schemat visas. ${esc(w.error)}` : "";
     const upd = new Date(w.time), info = isNaN(upd) ? "" : `<p class="muted work-upd">Schemat ändrades senast ${upd.getDate()}/${upd.getMonth() + 1} kl ${clock(w.time)}.</p>`;
     const warn = stale ? `<div class="funk-warn">${ICON.target}<span>${stale}</span></div>` : "";
     if (!favs.length || funk.workPick) return `${warn}<section class="card info-card"><h3>📋 Vem är du?</h3>

@@ -55,6 +55,6 @@ sparas krypterad i `funk-token.enc.json` – den kan bara låsas upp med funktio
 när funktionärsdatan uppdateras.
 
 ## Arbetsschemat för föräldrarna
-Excel-filen i SharePoint/Teams är källan (`WORK_FILE` i `tools/push-worker.js`). Notistjänsten läser den, appen visar den under
+SharePoint-listan *Arbetsschema* är källan (`WORK_LIST` i `tools/push-worker.js`). Notistjänsten läser den, appen visar den under
 *Arbetsschema* (`#funk/arbete`) för inloggade, och den som valt sitt namn får en notis när de egna passen ändras.
-Filen ska ha en rubrikrad med namn och tid (t.ex. *Dag, Start, Slut, Uppgift, Plats, Namn*). Schemat och namnen får aldrig läggas i repot.
+Listan har en rad per person och pass med kolumnerna *Uppgift, Dag, Start, Slut, Plats, Namn*. Schemat och namnen får aldrig läggas i repot.

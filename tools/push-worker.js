@@ -16,7 +16,7 @@
 // för utskick. När ett lösenord är valt kräver /send, /push, /mail/send och /msg/publish dessutom en session från
 // /msg/login ("Authorization: Bearer <admin-nyckel> <session>"). Lösenordet skickas aldrig hit – bara ett
 // PBKDF2-härlett värde, och av det sparas bara en hash. GitHub-nyckeln ligger krypterad i KV.
-//   GET  /work                                     – (admin) föräldrarnas arbetsschema, läst ur Excel-filen i SharePoint
+//   GET  /work                                     – (admin) föräldrarnas arbetsschema, läst ur SharePoint-listan Arbetsschema
 //   POST /work/follow { endpoint, names }          – (admin) vilka namn i arbetsschemat en telefon följer
 //   GET  /lunch?at=ISO-tid                         – (admin) lunchnotisernas läge (provkörning, skickar inget)
 // Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
@@ -433,56 +433,11 @@ async function readSignups(env) {
 }
 
 // ---------- Arbetsschemat för föräldrarna ----------
-// Excel-filen i SharePoint/Teams är källan: här läses den bara, aldrig skrivs. Namnen lämnas bara ut med admin-nyckeln
-// (funktionärsinloggningen) och får aldrig läggas i repot. KV: "work" = senast lästa schemat, "work:told" = det schema
-// som telefonerna senast fick besked om, "wf:<telefon>" = namnen som en telefon följer.
-const WORK_FILE = ""; // sökväg i sajtens dokumentbibliotek, t.ex. "General/Arbetsschema.xlsx". Tom = inte kopplad än.
-const WORK_QUIET = 3 * 60e3; // vänta tills filen varit orörd så länge, så att flera ändringar blir en notis
-const xmlText = (s) => s.replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-const xmlAttr = (tag, name) => { const m = tag.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`)); return m ? xmlText(m[1]) : ""; };
-const richText = (x) => [...x.replace(/<rPh[\s\S]*?<\/rPh>/g, "").matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => xmlText(m[1])).join("");
-async function unzip(buf) {
-  const v = new DataView(buf), files = {}; let e = buf.byteLength - 22;
-  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error("Filen är inte en Excel-fil (.xlsx).");
-  let p = v.getUint32(e + 16, true);
-  for (let n = v.getUint16(e + 10, true); n > 0; n--) {
-    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true);
-    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nl));
-    files[name] = async () => {
-      const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = new Uint8Array(buf, from, size);
-      return method ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text() : new TextDecoder().decode(raw);
-    };
-    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
-  }
-  return files;
-}
-// Excel-filen -> [{ name, rows: [[cell, ...], ...] }]. Synliga blad; sammanslagna celler fylls med sitt värde.
-export async function readXlsx(buf) {
-  const files = await unzip(buf), get = (n) => (files[n] ? files[n]() : "");
-  const strings = [...(await get("xl/sharedStrings.xml")).matchAll(/<si>([\s\S]*?)<\/si>|<si\/>/g)].map((m) => richText(m[1] || ""));
-  const rels = Object.fromEntries([...(await get("xl/_rels/workbook.xml.rels")).matchAll(/<Relationship\s[^>]*>/g)].map(([t]) => [xmlAttr(t, "Id"), xmlAttr(t, "Target").replace(/^\/?(xl\/)?/, "xl/")]));
-  const col = (ref) => [...ref.replace(/\d+/g, "")].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1, out = [];
-  for (const [t] of (await get("xl/workbook.xml")).matchAll(/<sheet\s[^>]*>/g)) {
-    if (/hidden/i.test(xmlAttr(t, "state"))) continue;
-    const xml = await get(rels[xmlAttr(t, "r:id")]), rows = [];
-    for (const [, head, a, body = ""] of xml.matchAll(/<(c)(\s[^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const ref = xmlAttr(a, "r"), type = xmlAttr(a, "t"), val = (body.match(/<v[^>]*>([\s\S]*?)<\/v>/) || [])[1];
-      if (!head || !ref) continue;
-      const r = +ref.replace(/\D+/g, "") - 1;
-      if (r > 2000) break;
-      const cell = type === "inlineStr" ? richText(body) : val == null || type === "e" ? "" : type === "s" ? strings[+val] || "" : type === "str" ? xmlText(val) : +val;
-      (rows[r] = rows[r] || [])[col(ref)] = typeof cell === "string" ? cell.trim() : cell;
-    }
-    for (const [t2] of xml.matchAll(/<mergeCell\s[^>]*>/g)) {
-      const [a, b] = xmlAttr(t2, "ref").split(":"); if (!b) continue;
-      const r0 = +a.replace(/\D+/g, "") - 1, r1 = Math.min(+b.replace(/\D+/g, "") - 1, 2000), v = (rows[r0] || [])[col(a)];
-      if (v != null && v !== "") for (let r = r0; r <= r1; r++) for (let c = col(a); c <= Math.min(col(b), 60); c++) (rows[r] = rows[r] || [])[c] = v;
-    }
-    out.push({ name: xmlAttr(t, "name"), rows: Array.from(rows, (r) => Array.from(r || [], (c) => (c == null ? "" : c))) });
-  }
-  return out;
-}
+// SharePoint-listan är källan: här läses den bara, aldrig skrivs. En rad per person och pass. Namnen lämnas bara ut med
+// admin-nyckeln (funktionärsinloggningen) och får aldrig läggas i repot. KV: "work" = senast lästa schemat,
+// "work:told" = det schema som telefonerna senast fick besked om, "wf:<telefon>" = namnen som en telefon följer.
+const WORK_LIST = "Arbetsschema"; // listans namn på samma sajt som anmälningslistan
+const WORK_QUIET = 3 * 60e3; // vänta tills listan varit orörd så länge, så att flera ändringar blir en notis
 const oneTime = (v) => {
   if (typeof v === "number") return v >= 0 && v < 1 ? hm(Math.round(v * 1440)) : v >= 1 && v <= 24 && Number.isInteger(v) ? hm(v * 60) : v > 40000 && v % 1 ? hm(Math.round((v % 1) * 1440)) : "";
   const m = String(v).trim().match(/^(?:kl\.?\s*)?(\d{1,2})(?:[:.]?(\d{2}))?$/i);
@@ -490,33 +445,25 @@ const oneTime = (v) => {
 };
 const timeSpan = (v) => { if (typeof v === "number") return [oneTime(v), ""]; const p = String(v).split(/\s*(?:[-–—]|till)\s*/i); return [oneTime(p[0]), p[1] ? oneTime(p[1]) : ""]; };
 const DAYS = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"], MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
-const dayText = (v) => { if (typeof v !== "number") return String(v).trim(); if (v < 40000) return ""; const d = new Date(Math.round((Math.floor(v) - 25569) * 864e5)); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+// Dagen som text, eller ur en datumkolumn (som SharePoint lämnar i UTC).
+const dayText = (v) => { if (!/^\d{4}-\d\d-\d\dT/.test(v)) return String(v).trim(); const d = new Date(sthlm(new Date(v)).date); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 const WORK_COLS = { people: /^(namn|förälder|föräldrar|person|personal|vem|bemanning|funktionär)/, start: /^(start|från|börja)/, end: /^(slut|till|stopp)/, time: /^(tid|pass|klockslag|när)/,
   task: /^(uppgift|arbetsuppgift|station|roll|arbete|syssla|vad)/, place: /^(plats|lokal|var$)/, day: /^(dag|datum)/ };
 export const workKey = (s) => String(s).normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
-// Bladen -> passen. Varje blad som har en rubrikrad med namn och tid läses; övriga blad hoppas över.
-export function parseWork(sheets) {
-  const shifts = [], index = {};
-  for (const { name, rows } of sheets) {
-    const heads = rows.slice(0, 20).map((r) => { const c = { people: [] }; r.forEach((x, i) => { const k = Object.keys(WORK_COLS).find((w) => WORK_COLS[w].test(workKey(x))); if (k === "people") c.people.push(i); else if (k && c[k] == null) c[k] = i; }); return c; });
-    const h = heads.findIndex((c) => c.people.length && (c.time != null || c.start != null));
-    if (h < 0) continue;
-    const c = heads[h], last = { day: DAYS.some((d) => workKey(name).includes(d)) ? name.trim() : "", task: "", place: "", start: "", end: "" };
-    for (const r of rows.slice(h + 1)) {
-      const at = (k) => (c[k] == null || r[c[k]] == null ? "" : r[c[k]]);
-      if (at("day") !== "") last.day = dayText(at("day")) || last.day;
-      const [a, b] = c.start != null ? [oneTime(at("start")), oneTime(at("end"))] : timeSpan(at("time"));
-      if (a) { last.start = a; last.end = b; }
-      if (at("task") !== "") { last.task = String(at("task")); last.place = ""; }
-      if (at("place") !== "") last.place = String(at("place"));
-      const people = c.people.flatMap((i) => String(r[i] == null ? "" : r[i]).split(/\s*(?:[,;/&+\n]|\soch\s)\s*/)).map((x) => x.replace(/\s+/g, " ").trim().slice(0, 80)).filter((x) => /\p{L}/u.test(x));
-      if (!people.length || !last.start) continue;
-      const s = { day: last.day.slice(0, 40), start: last.start, end: last.end, task: last.task.slice(0, 120), place: last.place.slice(0, 80) }, k = JSON.stringify(s);
-      if (!index[k]) { index[k] = { ...s, people: [] }; shifts.push(index[k]); }
-      for (const p of people) if (!index[k].people.some((x) => workKey(x) === workKey(p))) index[k].people.push(p);
-    }
+// Listans rader -> passen. columns = [{ name, displayName }], items = Graphs listobjekt. Kolumnerna känns igen på visningsnamnet.
+export function parseWork(columns, items) {
+  const shifts = [], index = {}, c = { people: [] };
+  for (const x of columns) { const k = Object.keys(WORK_COLS).find((w) => WORK_COLS[w].test(workKey(x.displayName))); if (k === "people") c.people.push(x.name); else if (k && !c[k]) c[k] = x.name; }
+  if (!c.people.length || !(c.start || c.time)) throw new Error("Listan saknar en kolumn för namn eller tid.");
+  for (const { fields: f = {} } of items) {
+    const at = (k) => (c[k] && f[c[k]] != null ? f[c[k]] : ""), [start, end] = c.start ? [oneTime(at("start")), oneTime(at("end"))] : timeSpan(at("time"));
+    const people = c.people.flatMap((n) => String(f[n] == null ? "" : f[n]).split(/\s*(?:[,;/&+\n]|\soch\s)\s*/)).map((x) => x.replace(/\s+/g, " ").trim().slice(0, 80)).filter((x) => /\p{L}/u.test(x));
+    if (!people.length || !start) continue;
+    const s = { day: dayText(at("day")).slice(0, 40), start, end, task: String(at("task")).trim().slice(0, 120), place: String(at("place")).trim().slice(0, 80) }, k = JSON.stringify(s);
+    if (!index[k]) { index[k] = { ...s, people: [] }; shifts.push(index[k]); }
+    for (const p of people) if (!index[k].people.some((x) => workKey(x) === workKey(p))) index[k].people.push(p);
   }
-  if (!shifts.length) throw new Error("Hittar inga pass i Excel-filen. Rubrikerna för namn och tid kan ha ändrats.");
+  if (!shifts.length) throw new Error("Hittar inga pass i listan.");
   const days = [...new Set(shifts.map((s) => s.day))];
   return shifts.map((s, i) => [s, i]).sort(([a, i], [b, j]) => days.indexOf(a.day) - days.indexOf(b.day) || a.start.localeCompare(b.start) || i - j).map(([s]) => s);
 }
@@ -547,37 +494,35 @@ export function personalizeWork(msg, names) {
   const { work, ...rest } = msg;
   return { ...rest, body: mine.map((x) => (names.length > 1 ? `${x.name}: ${x.text}` : x.text)).join("\n").slice(0, 600) };
 }
-// Läser Excel-filen om den har ändrats. Kan den inte läsas behålls det senast lästa schemat, med felet bredvid.
+// Läser listan. time = när en ändring senast upptäcktes. Kan den inte läsas behålls det senast lästa schemat, med felet bredvid.
 async function syncWork(env) {
   const old = await env.SUBS.get("work", "json");
-  if (!WORK_FILE || !mailReady(env)) return old;
-  let tag = "";
+  if (!mailReady(env)) return old;
   try {
-    const auth = { headers: { Authorization: "Bearer " + await graphToken(env) }, signal: AbortSignal.timeout(10000) };
-    const url = `https://graph.microsoft.com/v1.0/sites/${SP_SITE}:/drive/root:/${WORK_FILE.split("/").map(encodeURIComponent).join("/")}`;
-    const r = await fetch(url, auth);
-    if (!r.ok) throw new Error(r.status === 404 ? "Excel-filen hittades inte. Den kan ha flyttats eller bytt namn." : "SharePoint svarade " + r.status);
-    const f = await r.json(); tag = f.cTag || f.eTag;
-    if (old && old.tag === tag) return old;
-    const x = await fetch(url + ":/content", auth);
-    if (!x.ok) throw new Error("SharePoint svarade " + x.status);
-    const work = { tag, time: f.lastModifiedDateTime, shifts: parseWork(await readXlsx(await x.arrayBuffer())) };
+    const headers = { Authorization: "Bearer " + await graphToken(env) }, base = `https://graph.microsoft.com/v1.0/sites/${SP_SITE}:/lists/${encodeURIComponent(WORK_LIST)}`;
+    const get = async (u) => { const r = await fetch(u, { headers, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw Object.assign(new Error(r.status === 404 ? `Listan ${WORK_LIST} hittades inte.` : "SharePoint svarade " + r.status), { status: r.status }); return r.json(); };
+    const columns = (await get(base + "/columns?$select=name,displayName")).value || [], items = [];
+    for (let url = base + "/items?$expand=fields&$top=200"; url && items.length < 1000;) { const j = await get(url); items.push(...(j.value || [])); url = j["@odata.nextLink"]; }
+    const shifts = parseWork(columns, items);
+    if (old && JSON.stringify(old.shifts) === JSON.stringify(shifts)) return old;
+    const work = { time: new Date().toISOString(), shifts };
     await env.SUBS.put("work", JSON.stringify(work));
     return work;
   } catch (e) {
+    if (e && e.status === 404 && !old) return null; // listan är inte skapad än
     console.log("arbetsschema", e && e.message);
     return { ...(old || { shifts: [] }), error: String(e && e.message || e).slice(0, 200) };
   }
 }
-// Cron: säg till dem som berörs när filen varit orörd en stund. Första gången sparas schemat utan notis.
+// Cron: säg till dem som berörs när listan varit orörd en stund. Första gången sparas schemat utan notis.
 async function runWork(env, now) {
-  if (!WORK_FILE || sthlm(now).date > (env.CUP_DATE || CUP_DATE)) return;
+  if (sthlm(now).date > (env.CUP_DATE || CUP_DATE)) return;
   const work = await syncWork(env);
   if (!work || work.error || now - new Date(work.time) < WORK_QUIET) return;
   const told = await env.SUBS.get("work:told", "json"), next = JSON.stringify(work.shifts);
   if (told && JSON.stringify(told) === next) return;
   const diff = told ? workDiff(told, work.shifts) : {}, hit = Object.keys(diff).length;
-  // Har de flesta passen försvunnit är det troligen ett fel i filen: skicka inget förrän den är rättad.
+  // Har de flesta passen försvunnit är det troligen ett fel i listan: skicka inget förrän den är rättad.
   const count = (l) => l.reduce((n, s) => n + s.people.length, 0);
   if (told && count(told) >= 6 && count(work.shifts) < count(told) / 2) { console.log("arbetsschema: för många pass borta, ingen notis"); return; }
   await env.SUBS.put("work:told", next); // först, så att samma ändring aldrig skickas två gånger
@@ -669,7 +614,7 @@ export default {
       if (req.method === "POST" && path === "/msg/publish") return json(req, await publish(env, await req.json()));
       if (req.method === "GET" && path === "/work") {
         const w = await syncWork(env);
-        return json(req, { connected: !!WORK_FILE, time: (w && w.time) || null, shifts: (w && w.shifts) || [], ...(w && w.error ? { error: w.error } : {}) });
+        return json(req, { connected: !!w, time: (w && w.time) || null, shifts: (w && w.shifts) || [], ...(w && w.error ? { error: w.error } : {}) });
       }
       // Vilka namn i arbetsschemat telefonen följer (tom lista = inga). Kräver inloggning, så att ingen annan kan följa en förälder.
       if (req.method === "POST" && path === "/work/follow") {
