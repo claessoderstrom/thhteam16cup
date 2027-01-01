@@ -1011,7 +1011,8 @@
 
   // ---------- funktionärsdel (krypterad, se tools/funk.mjs) ----------
   const FUNK_KEY = "thhcup.funkKey";
-  const funk = { data: null, error: "", busy: false };
+  const funk = { data: null, error: "", busy: false, draft: null };
+  const onFunk = () => /^#funk(\/|$)/.test(location.hash); // menyn (#funk) eller någon av undersidorna (#funk/lunch osv.)
   const ub64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const tb64 = (u8) => btoa(String.fromCharCode(...u8));
   async function funkFile() {
@@ -1039,7 +1040,7 @@
     try { (remember ? localStorage : sessionStorage).setItem(FUNK_KEY, tb64(raw)); } catch (e) {}
   }
   function funkLogout() {
-    funk.data = null; funk.raw = null; funk.token = undefined; funk.msgStatus = ""; funk.phones = undefined; funk.phonesAt = 0; funk.usage = undefined; funk.lock = undefined; setMsgSession("");
+    funk.data = null; funk.raw = null; funk.draft = null; funk.token = undefined; funk.msgStatus = ""; funk.phones = undefined; funk.phonesAt = 0; funk.usage = undefined; funk.lock = undefined; setMsgSession("");
     try { localStorage.removeItem(FUNK_KEY); sessionStorage.removeItem(FUNK_KEY); } catch (e) {}
   }
   async function funkResume() {
@@ -1129,7 +1130,7 @@
 
   // Bygg om vyn när tidsjusteringen ändras (inte mitt i ett formulär hos funktionärer)
   function refreshForDelay() {
-    if (location.hash === "#funk" && document.querySelector("input:focus, textarea:focus")) return;
+    if (onFunk() && document.querySelector("input:focus, textarea:focus")) return;
     const y = window.scrollY; render(); window.scrollTo(0, y);
   }
 
@@ -1260,7 +1261,7 @@
     if (!PUSH || !pushKey() || funk.lunchLoading) return;
     funk.lunchLoading = true;
     funkPushApi("/lunch").then((r) => { funk.lunchPlan = r; }).catch(() => { funk.lunchPlan = null; })
-      .then(() => { funk.lunchLoading = false; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus")) render(); });
+      .then(() => { funk.lunchLoading = false; if (onFunk() && !document.querySelector("input:focus, textarea:focus")) render(); });
   }
   function lunchNotifyRow(l) {
     if (!PUSH || !pushKey()) return "";
@@ -1287,8 +1288,9 @@
     }));
   }
 
+  const funkStatus = () => (funk.msgStatus ? `<p class="funk-status${funk.msgError ? " err" : ""}">${esc(funk.msgStatus)}</p>${funk.smsOffer && msgOpen() ? `<button type="button" class="btn sms-offer" data-sms="${esc(funk.smsOffer)}">💬 Skicka även som SMS till lagledarna</button>` : ""}` : "");
   function funkDelaySection() {
-    if (!msgOpen()) return "";
+    if (!msgOpen()) return funkMessagesSection("⏱ Tidsjustering"); // låst, laddar eller ingen kontakt
     const m = delay.min;
     return `<section class="card info-card funk-delay"><h3>⏱ Tidsjustering av schemat</h3>
       <p style="margin:0 0 10px">${m ? `Just nu: <b>${delayText(m)}</b> (gäller från kl ${delay.since}).` : "Just nu: <b>enligt schema</b>."}
@@ -1300,6 +1302,7 @@
         ${notifyBox()}
       </form>
       ${m ? `<button type="button" class="btn ghost" data-sms="${esc(smsDelayText(m))}" style="margin-top:10px">💬 SMS till lagledarna</button> <button class="btn ghost" id="delay-reset" style="margin-top:10px" ${funk.busy ? "disabled" : ""}>Tillbaka enligt schema</button>` : ""}
+      ${funkStatus()}
     </section>`;
   }
 
@@ -1308,7 +1311,7 @@
     if (!PUSH || !pushKey() || funk.phonesLoading) return;
     funk.phonesLoading = true;
     funkPushApi("/phones").then((r) => { funk.phones = r; }).catch(() => { funk.phones = funk.phones || null; })
-      .then(() => { funk.phonesLoading = false; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
+      .then(() => { funk.phonesLoading = false; if (onFunk() && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
   }
   const phoneFor = (club) => { const l = funk.phones && funk.phones.phones; return (l || []).find((x) => x.club === club) || null; };
   const telHref = (p) => String(p).replace(/[^+\d]/g, "");
@@ -1318,7 +1321,7 @@
     if (!PUSH || !pushKey() || funk.usageLoading) return;
     funk.usageLoading = true;
     funkPushApi("/usage").then((r) => { funk.usage = r; }).catch(() => { funk.usage = null; })
-      .then(() => { funk.usageLoading = false; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
+      .then(() => { funk.usageLoading = false; if (onFunk() && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
   }
   function funkUsageSection() {
     if (!PUSH || !pushKey()) return "";
@@ -1413,16 +1416,16 @@
     window.addEventListener("hashchange", () => dlg.remove(), { once: true });
     update(); dlg.showModal();
   }
-  function funkMessagesSection() {
-    const status = funk.msgStatus ? `<p class="funk-status${funk.msgError ? " err" : ""}">${esc(funk.msgStatus)}</p>${funk.smsOffer && msgOpen() ? `<button type="button" class="btn sms-offer" data-sms="${esc(funk.smsOffer)}">💬 Skicka även som SMS till lagledarna</button>` : ""}` : "";
+  function funkMessagesSection(name = "📣 Meddelanden") {
+    const status = funkStatus();
     const box = (title, body) => `<section class="card info-card funk-msg"><h3>${title}</h3>${body}${status}</section>`;
-    if (funk.lock === undefined || (funk.lock && !funk.lock.set && funk.token === undefined)) return box("📣 Meddelanden", `<p class="muted" style="margin:0">Laddar…</p>`);
-    if (!funk.lock) return box("📣 Meddelanden", `<p class="muted" style="margin:0 0 10px">Kunde inte nå notistjänsten just nu.</p><button class="btn ghost" id="msg-retry">Försök igen</button>`);
+    if (funk.lock === undefined || (funk.lock && !funk.lock.set && funk.token === undefined)) return box(name, `<p class="muted" style="margin:0">Laddar…</p>`);
+    if (!funk.lock) return box(name, `<p class="muted" style="margin:0 0 10px">Kunde inte nå notistjänsten just nu.</p><button class="btn ghost" id="msg-retry">Försök igen</button>`);
     if (funk.lock.set && !funk.lock.open) return box("🔒 Meddelanden och tidsjustering", `<p style="margin:0 0 10px">Bara den som har meddelandelösenordet kan skicka meddelanden och notiser eller ändra tiderna i schemat.</p>
       <form id="msg-login" class="funk-form"><input type="text" name="username" value="meddelanden" autocomplete="username" hidden><input class="select" type="password" name="password" placeholder="Meddelandelösenord" aria-label="Meddelandelösenord" autocomplete="current-password" required>
         <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Låser upp…" : "Lås upp"}</button></form>
       <details class="funk-admin" style="margin-top:12px"><summary>Glömt lösenordet?</summary>${pwForm(true)}</details>`);
-    if (!msgOpen()) return box("📣 Meddelanden", `<p class="muted" style="margin:0">GitHub-nyckeln för att publicera meddelanden saknas.</p>`);
+    if (!msgOpen()) return box(name, `<p class="muted" style="margin:0">GitHub-nyckeln för att publicera meddelanden saknas.</p>`);
     return `<section class="card info-card funk-msg"><h3>📣 Meddelanden till alla i appen</h3>
       <form id="msg-form" class="funk-form col">
         <textarea class="select" name="text" rows="3" maxlength="240" placeholder="${esc(MSG_PH.info)}" required></textarea>
@@ -1435,7 +1438,7 @@
         <button type="button" class="btn ghost" data-sms="${esc(m.text)}">💬 SMS</button>
         <button class="btn ghost" data-del="${esc(m.id)}" ${funk.busy ? "disabled" : ""}>Ta bort</button></div>`).join("") : `<p class="muted" style="margin:0">Inga meddelanden publicerade just nu.</p>`}</div>
       ${messages.length ? `<p class="muted" style="font-size:12.5px;margin:8px 0 0">Tryck på ett meddelande för att använda texten igen – den hamnar i rutan ovan där du kan ändra den innan du publicerar den som ett nytt meddelande.</p>` : ""}
-      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter. Ligger schemat före eller efter? Använd <b>Tidsjustering av schemat</b> ovan – då flyttas tiderna i appen automatiskt.</p>
+      <p class="muted" style="font-size:12.5px;margin:10px 0 0">Ett publicerat meddelande syns för alla inom ca 1–2 minuter. Ligger schemat före eller efter? Använd <a href="#funk/tid"><b>Tidsjustering av schemat</b></a> – då flyttas tiderna i appen automatiskt.</p>
       ${funk.lock.set ? `<button class="btn ghost" id="msg-lock" style="margin-top:12px">🔒 Lås på den här enheten</button>
       <details class="funk-admin" style="margin-top:12px"><summary>Administratör</summary>
         <p>Byt meddelandelösenord. Alla som har låst upp med det gamla blir utelåsta.</p>${pwForm(false)}
@@ -1490,6 +1493,14 @@
     const mf = document.getElementById("msg-form");
     const setPh = () => { const ta = mf && mf.querySelector("textarea"), r = mf && mf.querySelector("[name=level]:checked"); if (ta && r) ta.placeholder = MSG_PH[r.value] || MSG_PH.info; };
     if (mf) mf.querySelectorAll("[name=level]").forEach((r) => r.addEventListener("change", setPh));
+    // Utkastet sparas så att det finns kvar om man tittar på något annat i menyn innan man publicerar.
+    const saveDraft = () => { const fd = new FormData(mf); funk.draft = { text: String(fd.get("text")), level: fd.get("level"), notify: !!fd.get("notify") }; };
+    if (mf && funk.draft) {
+      mf.elements.text.value = funk.draft.text; mf.elements.level.value = funk.draft.level;
+      if (mf.elements.notify) mf.elements.notify.checked = funk.draft.notify;
+      setPh();
+    }
+    if (mf) mf.addEventListener("input", saveDraft);
     if (mf) mf.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const fd = new FormData(mf), text = String(fd.get("text")).trim(), level = MSG_LEVELS[fd.get("level")] ? fd.get("level") : "info";
@@ -1497,6 +1508,7 @@
       const notify = !!fd.get("notify");
       const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, level, time: new Date().toISOString() };
       run(async () => { if (funk.lock.set) await msgPublish({ op: "add", text, level }); else await funkChangeMessages((list) => [m].concat(list), `Meddelande: ${text.slice(0, 60)}`);
+          funk.draft = null;
           if (notify) return notifyOrWarn(() => funkNotify(MSG_LEVELS[level].push, text, "./#hem")); },
         (n) => `Publicerat! Syns för alla inom ca 1–2 minuter.${sentText(n)}`, text);
     });
@@ -1505,6 +1517,7 @@
       if (!m || !ta) return;
       ta.value = m.text;
       const r = mf.querySelector(`[name=level][value="${MSG_LEVELS[m.level] ? m.level : "info"}"]`); if (r) { r.checked = true; setPh(); }
+      saveDraft();
       ta.scrollIntoView({ behavior: "smooth", block: "center" });
       ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     }));
@@ -1514,7 +1527,7 @@
     }));
     if (PUSH && pushKey() && funk.subscribers === undefined) {
       funk.subscribers = null;
-      funkPushApi("/stats").then((r) => { funk.subscribers = r.subscribers; if (location.hash === "#funk" && !document.querySelector("input:focus, textarea:focus")) render(); }).catch(() => {});
+      funkPushApi("/stats").then((r) => { funk.subscribers = r.subscribers; if (onFunk() && !document.querySelector("input:focus, textarea:focus")) render(); }).catch(() => {});
     }
     if (funk.lock === undefined && !funk.lockLoading) {
       funk.lockLoading = true;
@@ -1522,7 +1535,7 @@
     }
   }
 
-  function viewFunk() {
+  function viewFunk(arg) {
     if (!window.crypto || !crypto.subtle) {
       app.innerHTML = `<div class="card empty">Funktionärsdelen kräver en säker anslutning (https).</div>`;
       return;
@@ -1604,27 +1617,11 @@
     const ph = funk.phones && funk.phones.phones ? funk.phones : null;
     const withPhone = contacts.filter((x) => x.editable && x.phone).length, clubContacts = contacts.filter((x) => x.editable).length;
 
-    app.innerHTML = `<div class="stack funk">
-      <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
-      ${funkDelaySection()}
-      ${funkMessagesSection()}
-      ${funkUsageSection()}
-      ${missingClubs.length ? `<div class="funk-warn">${ICON.target}<span>Antal saknas för <b>${missingClubs.map((c) => esc(c.club)).join(", ")}</b> – summorna är därför minimivärden.</span></div>` : ""}
-      <section class="stats">
-        <div class="card stat"><b>${allIds.length}</b><span>lag</span></div>
-        <div class="card stat"><b>${pre}${P}</b><span>spelare</span></div>
-        <div class="card stat"><b>${pre}${L}</b><span>ledare</span></div>
-        <div class="card stat"><b>${pre}${P + L}</b><span>personer</span></div>
-      </section>
-
-      <section class="card info-card"><h3>${ICON.shield} Klubbar</h3>
-        <div class="funk-list">${clubs.map(({ club, ids }) => `<div class="funk-row">
-          <span class="funk-team">${avatar(ids[0])}<span>${esc(cname(club))}<small>${ids.length} lag</small></span></span>
-          <span class="funk-n">${show(num(cd(club).players))}<small>spel.</small></span><span class="funk-n">${show(num(cd(club).leaders))}<small>led.</small></span></div>${allergyFor(club)}`).join("")}
-          <div class="funk-tot"><span><b>${pre}${P}</b> spelare</span><span><b>${pre}${L}</b> ledare</span><span><b>${pre}${P + L}</b> totalt</span></div></div>
-      </section>
-
-      <section class="card info-card"><h3>${ICON.food} Lunchsittningar</h3>
+    // Varje sak har en egen undersida (#funk/<id>) som nås från knappmenyn på #funk.
+    const pages = {
+      meddelanden: () => funkMessagesSection(),
+      tid: () => funkDelaySection(),
+      lunch: () => `<section class="card info-card"><h3>${ICON.food} Lunchsittningar</h3>
         <div class="funk-list">${lunches.map((l) => { const ids = l.teams.map(([t]) => t); return `<div class="funk-block">
           <div class="funk-head"><b>Kl ${l.start}</b><span>${ids.length} lag</span></div>
           ${lunchNotifyRow(l)}
@@ -1632,18 +1629,16 @@
             <span class="funk-n">${show(perTeam(id, "players"), est(id))}<small>spel.</small></span><span class="funk-n">${show(perTeam(id, "leaders"), est(id))}<small>led.</small></span></div>${allergyFor(clubOf(id))}`).join("")}
           ${totals(ids)}</div>`; }).join("")}</div>
         <p class="muted" style="font-size:13px;margin:10px 0 0">≈ = klubbens antal är fördelat jämnt på klubbens lag.</p>
-      </section>
-
-      <section class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
+      </section>`,
+      rum: () => `<section class="card info-card"><h3>${ICON.door} Omklädningsrum</h3>
         <div class="funk-list">${roomKeys.map((r) => { const cl = rooms[r]; const ids = cl.flatMap((c) => clubs.find((x) => x.club === c).ids); return `<div class="funk-block${r === "Ej tilldelat" ? " tbd" : ""}">
           <div class="funk-head"><b>${r === "Ej tilldelat" ? "Ej tilldelat än" : `Rum ${esc(r)}`}</b><span>${cl.length} ${cl.length === 1 ? "klubb" : "klubbar"} · ${ids.length} lag</span></div>
           ${cl.map((club) => `<div class="funk-row"><span class="funk-team">${avatar(clubs.find((x) => x.club === club).ids[0])}<span>${esc(cname(club))}<small>${clubs.find((x) => x.club === club).ids.length} lag · ${clubSpan(club)}</small></span></span>
             <span class="funk-n">${show(num(cd(club).players))}<small>spel.</small></span><span class="funk-n">${show(num(cd(club).leaders))}<small>led.</small></span></div>`).join("")}
           ${totals(ids)}</div>`; }).join("")}</div>
         <p class="muted" style="font-size:13px;margin:10px 0 0">Tiden visar klubbens första nedsläpp och sista matchslut.</p>
-      </section>
-
-      <section class="card info-card"><h3>${ICON.cal} Hålltider</h3>
+      </section>`,
+      halltider: () => `<section class="card info-card"><h3>${ICON.cal} Hålltider</h3>
         <div class="funk-times">
           ${(C.morning || []).map((m) => ({ t: m.time, h: `<b>${esc(m.time)}</b><span>${esc(m.title)}</span>` })).concat([{ t: C.schedule[0].start, h: `<b>${C.schedule[0].start}</b><span>Första nedsläpp</span>` }])
             .concat(times.map((e) => ({ t: e.start, h: `<b>${e.start}–${e.end}</b><span>${e.type === "puck" ? "Puckkastning" : "Spolning"}</span>` })))
@@ -1651,21 +1646,59 @@
             .concat([{ t: rounds[rounds.length - 1].end, h: `<b>${rounds[rounds.length - 1].end}</b><span>Sista matchen slut</span>` }])
             .sort((a, b) => toMin(a.t) - toMin(b.t)).map((x) => `<div>${x.h}</div>`).join("")}
         </div>
+      </section>`,
+      klubbar: () => `${missingClubs.length ? `<div class="funk-warn">${ICON.target}<span>Antal saknas för <b>${missingClubs.map((c) => esc(c.club)).join(", ")}</b> – summorna är därför minimivärden.</span></div>` : ""}
+      <section class="stats">
+        <div class="card stat"><b>${allIds.length}</b><span>lag</span></div>
+        <div class="card stat"><b>${pre}${P}</b><span>spelare</span></div>
+        <div class="card stat"><b>${pre}${L}</b><span>ledare</span></div>
+        <div class="card stat"><b>${pre}${P + L}</b><span>personer</span></div>
       </section>
-
-      ${contacts.length ? `<section class="card info-card"><h3>${ICON.phone} Kontakter</h3>
+      <section class="card info-card"><h3>${ICON.shield} Klubbar</h3>
+        <div class="funk-list">${clubs.map(({ club, ids }) => `<div class="funk-row">
+          <span class="funk-team">${avatar(ids[0])}<span>${esc(cname(club))}<small>${ids.length} lag</small></span></span>
+          <span class="funk-n">${show(num(cd(club).players))}<small>spel.</small></span><span class="funk-n">${show(num(cd(club).leaders))}<small>led.</small></span></div>${allergyFor(club)}`).join("")}
+          <div class="funk-tot"><span><b>${pre}${P}</b> spelare</span><span><b>${pre}${L}</b> ledare</span><span><b>${pre}${P + L}</b> totalt</span></div></div>
+      </section>`,
+      skyltar: () => `<section class="card info-card"><h3>${ICON.print} Skyltar att skriva ut</h3>
+        <div class="btn-row"><a class="btn ghost" href="#skylt-rum">${ICON.print} Omklädningsrum – dörrskyltar</a><a class="btn ghost" href="#skylt-hyllan">${ICON.print} Hyllan – endast ledare</a><a class="btn ghost" href="#affisch">${ICON.print} Affisch med QR-kod</a></div></section>`,
+    };
+    if (contacts.length) pages.kontakter = () => `<section class="card info-card"><h3>${ICON.phone} Kontakter</h3>
         ${ph ? `<p class="muted" style="margin:0 0 10px;font-size:13.5px">📱 Mobilnummer: <b>${withPhone} av ${clubContacts}</b> kontaktpersoner. Hämtas från kolumnen Mobil i anmälningslistan, annars från svar på utskicket. Syns bara här.${ph.list && !ph.list.ok ? " <b>Listan kunde inte läsas just nu, så senast hämtade uppgifter visas.</b>" : ""}</p>` : ""}
         <div class="funk-list">${contacts.map((x) => `<div class="funk-row wrap"><span class="funk-team"><span><b>${esc(x.name || "–")}</b><small>${esc(x.role || "")}</small></span></span>
           <span class="funk-actions">${x.phone ? `<a class="btn ghost" href="tel:${esc(telHref(x.phone))}">${ICON.phone} ${esc(x.phone)}</a><a class="btn ghost" href="sms:${esc(telHref(x.phone))}">💬 SMS</a>` : ""}${x.email ? `<a class="btn ghost" href="mailto:${esc(x.email)}">${ICON.mail} ${esc(x.email)}</a>` : ""}${x.editable && ph && !x.listed ? `<button class="btn ghost" data-phone-club="${esc(x.club)}" data-phone-name="${esc(x.name)}" data-phone-email="${esc(x.email || "")}" data-phone-cur="${esc(x.phone || "")}">✎ ${x.phone ? "Ändra" : "Lägg till"} nummer</button>` : ""}</span>
           ${!x.listed && x.reply && x.reply.phone && x.reply.from && x.email && x.reply.from !== String(x.email).toLowerCase() ? `<p class="phone-note">Nummer från svar av ${esc(x.reply.fromName || x.reply.from)}</p>` : ""}
-          ${!x.phone && x.reply && !x.reply.phone && x.reply.snippet ? `<p class="phone-note">✉️ Svarade utan mobilnummer: ”${esc(x.reply.snippet.slice(0, 160))}”</p>` : ""}</div>`).join("")}</div></section>` : ""}
+          ${!x.phone && x.reply && !x.reply.phone && x.reply.snippet ? `<p class="phone-note">✉️ Svarade utan mobilnummer: ”${esc(x.reply.snippet.slice(0, 160))}”</p>` : ""}</div>`).join("")}</div></section>`;
+    if (PUSH && pushKey()) pages.anvandning = () => funkUsageSection();
+    if ((D.notes || []).length) pages.anteckningar = () => `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>`;
 
-      ${(D.notes || []).length ? `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>` : ""}
-      <section class="card info-card"><h3>${ICON.print} Skyltar att skriva ut</h3>
-        <div class="btn-row"><a class="btn ghost" href="#skylt-rum">${ICON.print} Omklädningsrum – dörrskyltar</a><a class="btn ghost" href="#skylt-hyllan">${ICON.print} Hyllan – endast ledare</a><a class="btn ghost" href="#affisch">${ICON.print} Affisch med QR-kod</a></div></section>
+    const locked = funk.lock && funk.lock.set && !funk.lock.open;
+    const menu = [
+      ["Skicka ut", [
+        ["meddelanden", "📣", "Meddelanden", locked ? "🔒 Kräver lösenord" : messages.length ? `${messages.length} ${messages.length === 1 ? "publicerat" : "publicerade"} nu` : "Skriv till alla i appen"],
+        ["tid", "⏱", "Tidsjustering", delay.min ? `Nu: ${delayText(delay.min)}` : locked ? "🔒 Kräver lösenord" : "Nu: enligt schema"]]],
+      ["Under dagen", [
+        ["lunch", ICON.food, "Lunch", `${lunches.length} sittningar`],
+        ["rum", ICON.door, "Omklädnings&shy;rum", "Vem är i vilket rum"],
+        ["halltider", ICON.cal, "Hålltider", "Dagens tider"],
+        ["kontakter", ICON.phone, "Kontakter", "Ring, SMS:a eller mejla"]]],
+      ["Mer", [
+        ["klubbar", ICON.shield, "Klubbar och antal", `${pre ? "Minst " : ""}${P + L} personer`],
+        ["skyltar", ICON.print, "Skyltar", "Att skriva ut"],
+        ["anvandning", "📊", "Användning", "Statistik för appen"],
+        ["anteckningar", "📝", "Anteckningar", "Bra att veta"]]],
+    ];
+    app.innerHTML = Object.hasOwn(pages, arg || "") ? `<div class="stack funk">
+      <p class="funk-back"><a class="btn ghost" href="#funk">${ICON.back} Funktionärsmenyn</a></p>
+      ${pages[arg]()}
+    </div>` : `<div class="stack funk">
+      <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
+      ${menu.map(([title, items]) => `<nav class="funk-menu" aria-label="${title}"><h3>${title}</h3><div class="funk-tiles">${items.filter(([id]) => pages[id]).map(([id, ico, name, sub]) =>
+        `<a class="card funk-tile" href="#funk/${id}"><i aria-hidden="true">${ico}</i><b>${name}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</a>`).join("")}</div></nav>`).join("")}
       ${D.updated ? `<p class="muted" style="font-size:12.5px;text-align:center;margin:0">Uppdaterad ${esc(D.updated)}</p>` : ""}
     </div>`;
-    document.getElementById("funk-out").addEventListener("click", () => { funkLogout(); funk.tried = true; render(); });
+    const out = document.getElementById("funk-out");
+    if (out) out.addEventListener("click", () => { funkLogout(); funk.tried = true; render(); });
     app.querySelectorAll("[data-phone-club]").forEach((b) => b.addEventListener("click", async () => {
       const v = prompt(`Mobilnummer till ${b.dataset.phoneName || b.dataset.phoneClub} (lämna tomt för att ta bort):`, b.dataset.phoneCur || "");
       if (v === null) return;
@@ -1759,7 +1792,7 @@
     const all = clubList();
     const list = arg ? all.filter((c) => clubSlug(c.club) === arg) : all;
     app.innerHTML = `<div class="poster-wrap">
-      <p class="no-print poster-tools"><a class="btn ghost" href="#funk">${ICON.back} Tillbaka</a><button class="btn" onclick="window.print()">${ICON.print} Skriv ut ${list.length > 1 ? `alla ${list.length} skyltar` : "skylten"}</button></p>
+      <p class="no-print poster-tools"><a class="btn ghost" href="#funk/skyltar">${ICON.back} Tillbaka</a><button class="btn" onclick="window.print()">${ICON.print} Skriv ut ${list.length > 1 ? `alla ${list.length} skyltar` : "skylten"}</button></p>
       <div class="chips no-print" style="justify-content:center">${[["", "Alla"]].concat(all.map((c) => [clubSlug(c.club), c.club])).map(([k, l]) =>
         `<a class="chip" href="#skylt-rum${k ? "/" + k : ""}" aria-pressed="${(arg || "") === k}">${esc(l)}</a>`).join("")}</div>
       <p class="no-print muted" style="text-align:center;font-size:13.5px;margin:0 0 14px">A4 liggande – en sida per klubb.</p>
@@ -1777,7 +1810,7 @@
         <path d="M44 57l2 16"/><path d="M46 73l8 3v8"/><path d="M46 73l-6 12v10"/><path d="M45 61l9 7"/><path d="M45 61l-8 8"/></g>
       <path d="M22 98 98 22" stroke="#c8102e" stroke-width="10" stroke-linecap="round"/></svg>`;
     app.innerHTML = `<div class="poster-wrap">
-      <p class="no-print poster-tools"><a class="btn ghost" href="#funk">${ICON.back} Tillbaka</a><button class="btn" onclick="window.print()">${ICON.print} Skriv ut skylten</button></p>
+      <p class="no-print poster-tools"><a class="btn ghost" href="#funk/skyltar">${ICON.back} Tillbaka</a><button class="btn" onclick="window.print()">${ICON.print} Skriv ut skylten</button></p>
       <p class="no-print muted" style="text-align:center;font-size:13.5px;margin:-4px 0 14px">Skrivs ut på A4 liggande.</p>
       <div class="sign">
         <div class="sign-stripes"></div>
@@ -2149,7 +2182,7 @@
     else if (view === "grupper") viewGroups();
     else if (view === "info") viewInfo();
     else if (view === "trojor" && C.jerseys) viewJerseys();
-    else if (view === "funk") viewFunk();
+    else if (view === "funk") viewFunk(arg);
     else if (view === "affisch") viewPoster();
     else if (view === "skylt-hyllan") viewSignShelf();
     else if (view === "skylt-rum") viewDoorSigns(arg);
@@ -2162,6 +2195,7 @@
   window.addEventListener("hashchange", () => {
     if (location.hash !== lastHash) window.scrollTo(0, 0);
     lastHash = location.hash;
+    if (!funk.busy) { funk.msgStatus = ""; funk.smsOffer = ""; funk.lunchStatus = null; }
     viewSchedule.scrolled = false;
     render();
   });
@@ -2177,10 +2211,10 @@
     const st = dayStatus();
     renderMsgbar();
     if (document.getElementById("timeline")) { applyLive(); return; }
-    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && location.hash !== "#funk") { lastMin = st.min; render(); }
+    if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && !onFunk()) { lastMin = st.min; render(); }
   }, 15000);
   // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); trackUsage(); applyLive(); if (!document.getElementById("timeline") && location.hash !== "#funk") render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); trackUsage(); applyLive(); if (!document.getElementById("timeline") && !onFunk()) render(); } });
 
   // ---------- guiden: lägg till på hemskärmen + slå på notiser ----------
   // En animerad film ritad i sidan (ingen videofil – liten, skarp och fungerar offline). Stegen väljs efter telefon,
@@ -2313,7 +2347,7 @@
     try { await pushOn(); pushState.checked = true; g.view = "done"; } catch (e) { g.error = gLang === "sv" && e.message ? e.message : Notification.permission === "default" ? T("Du behöver trycka Tillåt för att få notiser.", "You need to tap Allow to get notifications.") : T("Det gick inte att slå på notiser.", "Notifications could not be turned on."); }
     g.busy = false;
     if (guide === g) drawGuide();
-    if (location.hash !== "#funk") render();
+    if (!onFunk()) render();
   }
 
   function guideBody() {
@@ -2370,7 +2404,7 @@
       el.setAttribute("aria-modal", "true");
       el.setAttribute("aria-label", T("Lägg till appen och slå på notiser", "Add the app and turn on notifications"));
       el.addEventListener("click", guideClick);
-      el.addEventListener("change", (e) => { if (e.target.dataset.g === "team") { guide.pick = true; setFavs(e.target.value ? [e.target.value] : []); trackUsage(); if (location.hash !== "#funk") render(); } });
+      el.addEventListener("change", (e) => { if (e.target.dataset.g === "team") { guide.pick = true; setFavs(e.target.value ? [e.target.value] : []); trackUsage(); if (!onFunk()) render(); } });
       el.addEventListener("keydown", (e) => {
         if (e.key === "Escape") return closeGuide(true);
         if (e.key !== "Tab") return;
@@ -2413,7 +2447,7 @@
 
   // force: användaren bad om det (knapp i appen). Annars visas guiden vid första besöket och igen tidigast efter tre dagar.
   async function showInstall(force) {
-    if (guide || (!force && location.hash === "#funk")) return;
+    if (guide || (!force && onFunk())) return;
     if (isStandalone()) {
       if (!force && closedRecently(PUSH_ASK_KEY)) return;
       if (canAskPush() && !pushState.checked) await pushCheck();

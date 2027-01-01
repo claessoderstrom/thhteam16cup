@@ -37,7 +37,9 @@ så hämtar alla telefoner den nya versionen direkt.
 
 ## Meddelanden under dagen
 
-Funktionärer publicerar meddelanden från funktionärssidan (`#funk`). De sparas i `messages.json`
+Funktionärssidan (`#funk`) är en knappmeny där varje del har en egen undersida, t.ex. `#funk/lunch` (`viewFunk` i `app.js`).
+
+Funktionärer publicerar meddelanden under *Meddelanden* (`#funk/meddelanden`). De sparas i `messages.json`
 i repot via GitHubs API och visas som en banner för alla (appen hämtar filen varje minut).
 Varje meddelande har en **Dela**-knapp som öppnar telefonens delningsmeny med texten och en länk till appen.
 
