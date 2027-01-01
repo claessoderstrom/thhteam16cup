@@ -53,3 +53,9 @@ sparas krypterad i `funk-token.enc.json` – den kan bara låsas upp med funktio
 
 `tools/funk.mjs encrypt` återanvänder den befintliga datanyckeln, så nyckeln fortsätter fungera
 när funktionärsdatan uppdateras.
+
+## Arbetsschemat för föräldrarna
+SharePoint-listan *Arbetsschema* är källan (`WORK_LIST` i `tools/push-worker.js`). Notistjänsten läser den, appen visar den under
+*Arbetsschema* (`#funk/arbete`) för inloggade, och den som valt sitt namn får en notis när de egna passen ändras.
+Listan har en rad per person och pass med kolumnerna *Uppgift, Dag, Start, Slut, Plats, Namn, Anteckning*.
+Namnet är spelarens; *Alla* = gemensamt pass. *Start* kan vara "Hela dagen" och *Slut* "klart". Schemat och namnen får aldrig läggas i repot.

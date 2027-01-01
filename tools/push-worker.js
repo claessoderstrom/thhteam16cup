@@ -16,6 +16,8 @@
 // för utskick. När ett lösenord är valt kräver /send, /push, /mail/send och /msg/publish dessutom en session från
 // /msg/login ("Authorization: Bearer <admin-nyckel> <session>"). Lösenordet skickas aldrig hit – bara ett
 // PBKDF2-härlett värde, och av det sparas bara en hash. GitHub-nyckeln ligger krypterad i KV.
+//   GET  /work                                     – (admin) föräldrarnas arbetsschema, läst ur SharePoint-listan Arbetsschema
+//   POST /work/follow { endpoint, names }          – (admin) vilka namn i arbetsschemat en telefon följer
 //   GET  /lunch?at=ISO-tid                         – (admin) lunchnotisernas läge (provkörning, skickar inget)
 // Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
 // data.js med tools/build-notify.mjs) och messages.json (tidsjusteringen) från appens adress och skickar
@@ -430,9 +432,112 @@ async function readSignups(env) {
   }
 }
 
+// ---------- Arbetsschemat för föräldrarna ----------
+// SharePoint-listan är källan: här läses den bara, aldrig skrivs. En rad per person och pass (namnet "Alla" = alla).
+// Start kan vara "Hela dagen" och Slut "klart". Namnen lämnas bara ut med
+// admin-nyckeln (funktionärsinloggningen) och får aldrig läggas i repot. KV: "work" = senast lästa schemat,
+// "work:told" = det schema som telefonerna senast fick besked om, "wf:<telefon>" = namnen som en telefon följer.
+const WORK_LIST = "Arbetsschema"; // listans namn på samma sajt som anmälningslistan
+const WORK_QUIET = 3 * 60e3; // vänta tills listan varit orörd så länge, så att flera ändringar blir en notis
+const oneTime = (v) => {
+  if (typeof v === "number") return v >= 0 && v < 1 ? hm(Math.round(v * 1440)) : v >= 1 && v <= 24 && Number.isInteger(v) ? hm(v * 60) : v > 40000 && v % 1 ? hm(Math.round((v % 1) * 1440)) : "";
+  const m = String(v).trim().match(/^(?:kl\.?\s*)?(\d{1,2})(?:[:.]?(\d{2}))?$/i);
+  return m && +m[1] <= 24 && +(m[2] || 0) < 60 ? `${pad(+m[1])}:${m[2] || "00"}` : "";
+};
+const timeSpan = (v) => { if (typeof v === "number") return [oneTime(v), ""]; const p = String(v).split(/\s*(?:[-–—]|till)\s*/i); return [oneTime(p[0]), p[1] ? oneTime(p[1]) : ""]; };
+const DAYS = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"], MONTHS = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+// Dagen som text, eller ur en datumkolumn (som SharePoint lämnar i UTC).
+const dayText = (v) => { if (!/^\d{4}-\d\d-\d\dT/.test(v)) return String(v).trim(); const d = new Date(sthlm(new Date(v)).date); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+const WORK_COLS = { people: /^(namn|förälder|föräldrar|person|personal|vem|bemanning|funktionär)/, start: /^(start|från|börja)/, end: /^(slut|till|stopp)/, time: /^(tid|pass|klockslag|när)/,
+  task: /^(uppgift|arbetsuppgift|station|roll|arbete|syssla|vad)/, place: /^(plats|lokal|var$)/, day: /^(dag|datum)/, note: /^(anteckning|kommentar|info)/ };
+export const workKey = (s) => String(s).normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+// Listans rader -> passen. columns = [{ name, displayName }], items = Graphs listobjekt. Kolumnerna känns igen på visningsnamnet.
+export function parseWork(columns, items) {
+  const shifts = [], index = {}, c = { people: [] };
+  for (const x of columns.filter((c) => !/^(Link|_)/.test(c.name))) { const k = Object.keys(WORK_COLS).find((w) => WORK_COLS[w].test(workKey(x.displayName))); if (k === "people") c.people.push(x.name); else if (k && !c[k]) c[k] = x.name; }
+  if (!c.people.length || !(c.start || c.time)) throw new Error("Listan saknar en kolumn för namn eller tid.");
+  for (const { fields: f = {} } of items) {
+    const at = (k) => (c[k] && f[c[k]] != null ? f[c[k]] : ""), [start, end] = c.start ? [oneTime(at("start")), oneTime(at("end"))] : timeSpan(at("time"));
+    const people = c.people.flatMap((n) => String(f[n] == null ? "" : f[n]).split(/\s*(?:[,;/&+\n]|\soch\s)\s*/)).map((x) => x.replace(/\s+/g, " ").trim().slice(0, 80)).filter((x) => /\p{L}/u.test(x));
+    const label = !start && c.start ? String(at("start")).trim().slice(0, 20) : "", note = String(at("note")).trim().slice(0, 300);
+    if (!people.length || !(start || label)) continue;
+    const s = { day: dayText(at("day")).slice(0, 40), start: start || label, end: start && !end && /^klart$/i.test(String(at("end")).trim()) ? "klart" : end, task: String(at("task")).trim().slice(0, 120), place: String(at("place")).trim().slice(0, 80) }, k = JSON.stringify(s);
+    if (!index[k]) { index[k] = { ...s, people: [] }; shifts.push(index[k]); }
+    for (const p of people) if (!index[k].people.some((x) => workKey(x) === workKey(p))) index[k].people.push(p);
+    if (note) for (const p of people) (index[k].notes = index[k].notes || {})[workKey(p)] = note; // t.ex. vilken förälder i familjen
+  }
+  if (!shifts.length) throw new Error("Hittar inga pass i listan.");
+  const days = [...new Set(shifts.map((s) => s.day))], first = (s) => (/^\d/.test(s.start) ? s.start : ""); // "Hela dagen" överst
+  return shifts.map((s, i) => [s, i]).sort(([a, i], [b, j]) => days.indexOf(a.day) - days.indexOf(b.day) || first(a).localeCompare(first(b)) || i - j).map(([s]) => s);
+}
+const workSpan = (s) => `${s.start}${s.end ? "–" + s.end : ""}`;
+// Vad som ändrats för varje person: { namnnyckel: { name, text } }
+export function workDiff(before, after) {
+  const by = (list) => { const o = {}; for (const s of list) for (const p of s.people) (o[workKey(p)] = o[workKey(p)] || { name: p, list: [] }).list.push(s); return o; };
+  const A = by(before), B = by(after), out = {}, sig = (s) => [s.day, s.start, s.end, s.task, s.place].join("|");
+  const many = new Set([...before, ...after].map((s) => s.day)).size > 1;
+  const when = (s) => `${many && s.day ? s.day + " " : ""}${workSpan(s)}`, what = (s) => `${s.task || "pass"}${s.place ? ` (${s.place})` : ""}`;
+  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const a = A[k] ? A[k].list : [], b = B[k] ? B[k].list : [];
+    const gone = a.filter((s) => !b.some((x) => sig(x) === sig(s))), added = b.filter((s) => !a.some((x) => sig(x) === sig(s))), lines = [];
+    for (const s of added) {
+      const i = gone.findIndex((g) => g.task === s.task);
+      if (i < 0) lines.push(`Nytt pass: ${when(s)} ${what(s)}.`);
+      else { const [g] = gone.splice(i, 1); lines.push(when(g) === when(s) ? `Ny plats: ${when(s)} ${what(s)}.` : `Ny tid: ${when(s)} ${what(s)}, förut ${g.day === s.day ? workSpan(g) : when(g)}.`); }
+    }
+    for (const g of gone) lines.push(`Borttaget: ${when(g)} ${what(g)}.`);
+    if (lines.length) out[k] = { name: (B[k] || A[k]).name, text: lines.join(" ") };
+  }
+  return out;
+}
+// Notisen för en telefon: bara ändringar för namnen den följer (null = inget som rör den).
+export function personalizeWork(msg, names) {
+  if (!names || !names.length) return null;
+  const mine = names.map((n) => msg.work[workKey(n)]).concat(msg.work.alla).filter(Boolean);
+  if (!mine.length) return null;
+  const { work, ...rest } = msg;
+  return { ...rest, body: mine.map((x) => (names.length > 1 ? `${x.name}: ${x.text}` : x.text)).join("\n").slice(0, 600) };
+}
+// Läser listan. time = när en ändring senast upptäcktes. Kan den inte läsas behålls det senast lästa schemat, med felet bredvid.
+async function syncWork(env) {
+  const old = await env.SUBS.get("work", "json");
+  if (!mailReady(env)) return old;
+  try {
+    const headers = { Authorization: "Bearer " + await graphToken(env) }, base = `https://graph.microsoft.com/v1.0/sites/${SP_SITE}:/lists/${encodeURIComponent(WORK_LIST)}`;
+    const get = async (u) => { const r = await fetch(u, { headers, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw Object.assign(new Error(r.status === 404 ? `Listan ${WORK_LIST} hittades inte.` : "SharePoint svarade " + r.status), { status: r.status }); return r.json(); };
+    const columns = (await get(base + "/columns?$select=name,displayName")).value || [], items = [];
+    for (let url = base + "/items?$expand=fields&$top=200"; url && items.length < 1000;) { const j = await get(url); items.push(...(j.value || [])); url = j["@odata.nextLink"]; }
+    const shifts = parseWork(columns, items);
+    if (old && JSON.stringify(old.shifts) === JSON.stringify(shifts)) return old;
+    const work = { time: new Date().toISOString(), shifts };
+    await env.SUBS.put("work", JSON.stringify(work));
+    return work;
+  } catch (e) {
+    if (e && e.status === 404 && !old) return null; // listan är inte skapad än
+    console.log("arbetsschema", e && e.message);
+    return { ...(old || { shifts: [] }), error: String(e && e.message || e).slice(0, 200) };
+  }
+}
+// Cron: säg till dem som berörs när listan varit orörd en stund. Första gången sparas schemat utan notis.
+async function runWork(env, now) {
+  if (sthlm(now).date > (env.CUP_DATE || CUP_DATE)) return;
+  const work = await syncWork(env);
+  if (!work || work.error || now - new Date(work.time) < WORK_QUIET) return;
+  const told = await env.SUBS.get("work:told", "json"), next = JSON.stringify(work.shifts);
+  if (told && JSON.stringify(told) === next) return;
+  const diff = told ? workDiff(told, work.shifts) : {}, hit = Object.keys(diff).length;
+  // Har de flesta passen försvunnit är det troligen ett fel i listan: skicka inget förrän den är rättad.
+  const count = (l) => l.reduce((n, s) => n + s.people.length, 0);
+  if (told && count(told) >= 6 && count(work.shifts) < count(told) / 2) { console.log("arbetsschema: för många pass borta, ingen notis"); return; }
+  await env.SUBS.put("work:told", next); // först, så att samma ändring aldrig skickas två gånger
+  if (hit) await pushAll(env, await createMsg(env, { title: "📋 Ditt arbetsschema har ändrats", body: "Se dina pass i appen.", url: "./#funk/arbete" }, { work: diff }));
+}
+
 export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(runLunch(env, new Date(ev.scheduledTime)).catch((e) => console.log("lunch", e && e.message)));
+    // Varannan minut: KV kan visa ett gammalt värde i upp till 60 s, och ingen ska få samma notis två gånger.
+    if (new Date(ev.scheduledTime).getUTCMinutes() % 2 === 0) ctx.waitUntil(runWork(env, new Date(ev.scheduledTime)).catch((e) => console.log("arbetsschema", e && e.message)));
     // Läs svar på utskicket var 5:e minut (bara om Graph är inställt och ett utskick har gjorts)
     if (new Date(ev.scheduledTime).getUTCMinutes() % 5 === 0) ctx.waitUntil(pollReplies(env).catch((e) => console.log("mail", e && e.message)));
   },
@@ -454,7 +559,7 @@ export default {
       }
       if (req.method === "POST" && path === "/unsubscribe") {
         const { endpoint } = await req.json();
-        if (typeof endpoint === "string") await env.SUBS.delete(await subKey(endpoint));
+        if (typeof endpoint === "string") { const k = await subKey(endpoint); await env.SUBS.delete(k); await env.SUBS.delete(k.replace(/^sub:/, "wf:")); }
         return json(req, { ok: true });
       }
       // Anonym användarstatistik: en signal per enhet och dygn (eller när något ändras). Inga personuppgifter –
@@ -511,6 +616,18 @@ export default {
         return json(req, { ok: true });
       }
       if (req.method === "POST" && path === "/msg/publish") return json(req, await publish(env, await req.json()));
+      if (req.method === "GET" && path === "/work") {
+        const w = await syncWork(env);
+        return json(req, { connected: !!w, time: (w && w.time) || null, shifts: (w && w.shifts) || [], ...(w && w.error ? { error: w.error } : {}) });
+      }
+      // Vilka namn i arbetsschemat telefonen följer (tom lista = inga). Kräver inloggning, så att ingen annan kan följa en förälder.
+      if (req.method === "POST" && path === "/work/follow") {
+        const b = await req.json(), names = Array.isArray(b.names) ? b.names.filter((n) => typeof n === "string" && n.trim()).slice(0, 6).map((n) => n.slice(0, 80)) : [];
+        if (typeof b.endpoint !== "string" || !/^https:\/\//.test(b.endpoint) || b.endpoint.length > 1000) return json(req, { error: "endpoint krävs" }, 400);
+        const k = (await subKey(b.endpoint)).replace(/^sub:/, "wf:");
+        if (names.length) await env.SUBS.put(k, JSON.stringify(names), { expirationTtl: 60 * 60 * 24 * 60 }); else await env.SUBS.delete(k);
+        return json(req, { ok: true });
+      }
       if (req.method === "GET" && path === "/usage") {
         const devs = []; let cursor;
         do { const l = await env.SUBS.list({ prefix: "dev:", cursor }); devs.push(...l.keys.map((k) => k.metadata).filter(Boolean)); cursor = l.list_complete ? null : l.cursor; } while (cursor);
@@ -583,18 +700,18 @@ export default {
         const { id, cursor } = await req.json();
         const msg = await env.SUBS.get("msg:" + id);
         if (!msg) return json(req, { error: "unknown id" }, 404);
-        const l = await env.SUBS.list({ prefix: "sub:", cursor: cursor || undefined, limit: BATCH });
         const m = JSON.parse(msg), only = m.teams || [];
+        const l = await env.SUBS.list({ prefix: m.work ? "wf:" : "sub:", cursor: cursor || undefined, limit: BATCH });
         const jwt = {}; let sent = 0, gone = 0, failed = 0, skipped = 0;
         await Promise.all(l.keys.map(async (k) => {
-          const s = await env.SUBS.get(k.name, "json"); if (!s) return;
+          const s = await env.SUBS.get(k.name.replace(/^wf:/, "sub:"), "json"); if (!s) return;
           const st0 = s.teams || [];
           if ((m.requireTeams && !st0.length) || (only.length && st0.length && !st0.some((t) => only.includes(t)))) { skipped++; return; }
-          const out = m.match ? personalizeMatch(m, s) : m.lunch ? personalize(m, s) : null;
-          if (m.match && !out) { skipped++; return; }
+          const out = m.work ? personalizeWork(m, await env.SUBS.get(k.name, "json")) : m.match ? personalizeMatch(m, s) : m.lunch ? personalize(m, s) : null;
+          if ((m.match || m.work) && !out) { skipped++; return; }
           try {
             const st = await sendOne(s, out ? JSON.stringify(out) : msg, env, jwt);
-            if (st === 404 || st === 410) { gone++; await env.SUBS.delete(k.name); } else if (st >= 200 && st < 300) sent++; else failed++;
+            if (st === 404 || st === 410) { gone++; await env.SUBS.delete(k.name); if (m.work) await env.SUBS.delete(k.name.replace(/^wf:/, "sub:")); } else if (st >= 200 && st < 300) sent++; else failed++;
           } catch (e) { failed++; }
         }));
         return json(req, { sent, gone, failed, skipped, next: l.list_complete ? null : l.cursor });
