@@ -624,11 +624,7 @@ h2.section-title::after {
 .funk-times span { color: var(--muted); font-size: 13px; }
 @media (prefers-color-scheme: dark) { .funk-warn { background: rgba(241,207,143,.12); color: #f1cf8f; border-color: rgba(241,207,143,.35); } }
 .funk-allergy { font-size: 13px; color: #8a4b00; background: #fff1d6; border: 1px solid #f1cf8f; border-radius: 8px; padding: 4px 8px; margin: -2px 0 2px 36px; }
-.funk-row.wrap { flex-wrap: wrap; }
-.funk-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.funk-actions .btn { padding: 6px 12px; font-size: 13px; word-break: break-all; }
 @media (prefers-color-scheme: dark) { .funk-allergy { background: rgba(241,207,143,.12); color: #f1cf8f; border-color: rgba(241,207,143,.35); } }
-.funk-row.wrap .funk-team { flex: 1 1 100%; }
 /* iPhone zoomar in på fält med text mindre än 16px – undvik det */
 input, select, textarea, .select { font-size: 16px; }
 .morning-list { display: grid; gap: 12px; }
@@ -955,6 +951,24 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 @media (prefers-color-scheme: dark) { .rink-map .contest rect.wc { fill: #3a4a6d; } }
 .wc-chip { display: inline-flex; align-items: center; gap: 3px; background: #23314d; color: #fff; font-weight: 800; font-size: 12px; padding: 2px 8px 2px 6px; border-radius: 999px; }
 .wc-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.contact-group { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.contact-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.contact-card { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.contact-head { display: flex; align-items: center; gap: 12px; }
+.contact-head > div { min-width: 0; }
+.contact-head .av { width: 44px; height: 44px; font-size: 14px; }
+.contact-head span.av:not(.logo) { background: #4b5563; }
+.contact-head h4 { margin: 0; font-size: 16.5px; line-height: 1.25; }
+.contact-head p { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
+.contact-acts { display: flex; gap: 8px; }
+.contact-acts .btn { flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; gap: 6px; padding: 8px 6px; font-size: 14.5px; white-space: nowrap; }
+.contact-acts [data-phone-club] { flex-grow: 1.6; }
+.contact-info { display: grid; gap: 3px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.contact-info b { color: var(--ink); font-size: 14.5px; }
+.contact-info .linkbtn { margin-left: 10px; }
+.contact-miss { color: #8a4b00; font-weight: 600; }
+.contact-card .phone-note { margin: 0; }
+@media (prefers-color-scheme: dark) { .contact-miss { color: #f1cf8f; } }
 .phone-note { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; color: var(--muted, #6b6a70); }
 .locker b + small { font-weight: 700; color: var(--ink); white-space: nowrap; }
 

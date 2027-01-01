@@ -128,6 +128,7 @@
     back: `<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>`,
     pin: `<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`,
     phone: `<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>`,
+    chat: `<svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>`,
     mail: `<svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>`,
     car: `<svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M3 16h18v3h-3v-2M6 19H3M7.5 13.5h.01M16.5 13.5h.01"/></svg>`,
     shirt: `<svg viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c0 2-2 3-4 3S8 5 8 3z"/></svg>`,
@@ -1784,12 +1785,29 @@
       skyltar: () => `<section class="card info-card"><h3>${ICON.print} Skyltar att skriva ut</h3>
         <div class="btn-row"><a class="btn ghost" href="#skylt-rum">${ICON.print} Omklädningsrum – dörrskyltar</a><a class="btn ghost" href="#skylt-hyllan">${ICON.print} Hyllan – endast ledare</a><a class="btn ghost" href="#affisch">${ICON.print} Affisch med QR-kod</a></div></section>`,
     };
-    if (contacts.length) pages.kontakter = () => `<section class="card info-card"><h3>${ICON.phone} Kontakter</h3>
-        ${ph ? `<p class="muted" style="margin:0 0 10px;font-size:13.5px">📱 Mobilnummer: <b>${withPhone} av ${clubContacts}</b> kontaktpersoner. Hämtas från kolumnen Mobil i anmälningslistan, annars från svar på utskicket. Syns bara här.${ph.list && !ph.list.ok ? " <b>Listan kunde inte läsas just nu, så senast hämtade uppgifter visas.</b>" : ""}</p>` : ""}
-        <div class="funk-list">${contacts.map((x) => `<div class="funk-row wrap"><span class="funk-team"><span><b>${esc(x.name || "–")}</b><small>${esc(x.role || "")}</small></span></span>
-          <span class="funk-actions">${x.phone ? `<a class="btn ghost" href="tel:${esc(telHref(x.phone))}">${ICON.phone} ${esc(x.phone)}</a><a class="btn ghost" href="sms:${esc(telHref(x.phone))}">💬 SMS</a>` : ""}${x.email ? `<a class="btn ghost" href="mailto:${esc(x.email)}">${ICON.mail} ${esc(x.email)}</a>` : ""}${x.editable && ph && !x.listed ? `<button class="btn ghost" data-phone-club="${esc(x.club)}" data-phone-name="${esc(x.name)}" data-phone-email="${esc(x.email || "")}" data-phone-cur="${esc(x.phone || "")}">✎ ${x.phone ? "Ändra" : "Lägg till"} nummer</button>` : ""}</span>
-          ${!x.listed && x.reply && x.reply.phone && x.reply.from && x.email && x.reply.from !== String(x.email).toLowerCase() ? `<p class="phone-note">Nummer från svar av ${esc(x.reply.fromName || x.reply.from)}</p>` : ""}
-          ${!x.phone && x.reply && !x.reply.phone && x.reply.snippet ? `<p class="phone-note">✉️ Svarade utan mobilnummer: ”${esc(x.reply.snippet.slice(0, 160))}”</p>` : ""}</div>`).join("")}</div></section>`;
+    // Ett kort per kontakt: klubb och namn överst, stora knappar för att ringa, SMS:a och mejla, uppgifterna i klartext under.
+    const contactCard = (x) => {
+      const title = x.editable ? x.role : x.name || x.role || "–", sub = x.editable ? x.name || "Kontaktperson saknas" : x.name ? x.role : "";
+      const edit = (cls, text) => `<button class="${cls}" data-phone-club="${esc(x.club)}" data-phone-name="${esc(x.name)}" data-phone-email="${esc(x.email || "")}" data-phone-cur="${esc(x.phone || "")}">${text}</button>`;
+      const canEdit = x.editable && ph && !x.listed, tel = esc(telHref(x.phone || ""));
+      const acts = [
+        x.phone ? `<a class="btn" href="tel:${tel}" aria-label="Ring ${esc(x.name || title)}">${ICON.phone} Ring</a><a class="btn ghost" href="sms:${tel}" aria-label="SMS:a ${esc(x.name || title)}">${ICON.chat} SMS</a>` : canEdit ? edit("btn ghost", "+ Lägg till nummer") : "",
+        x.email ? `<a class="btn ghost" href="mailto:${esc(x.email)}" aria-label="Mejla ${esc(x.name || title)}">${ICON.mail} Mejla</a>` : ""].join("");
+      return `<article class="card contact-card">
+        <div class="contact-head">${x.editable ? avatar(clubs.find((c) => c.club === x.club).ids[0]) : `<span class="av" aria-hidden="true">${esc(title.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span>`}
+          <div><h4>${esc(title)}</h4>${sub ? `<p>${esc(sub)}</p>` : ""}</div></div>
+        ${acts ? `<div class="contact-acts">${acts}</div>` : ""}
+        <div class="contact-info">${x.phone ? `<span><b>${esc(x.phone)}</b>${canEdit ? edit("linkbtn", "Ändra") : ""}</span>` : x.editable && ph ? `<span class="contact-miss">Mobilnummer saknas</span>` : ""}${x.email ? `<span>${esc(x.email)}</span>` : ""}</div>
+        ${!x.listed && x.reply && x.reply.phone && x.reply.from && x.email && x.reply.from !== String(x.email).toLowerCase() ? `<p class="phone-note">Nummer från svar av ${esc(x.reply.fromName || x.reply.from)}</p>` : ""}
+        ${!x.phone && x.reply && !x.reply.phone && x.reply.snippet ? `<p class="phone-note">✉️ Svarade utan mobilnummer: ”${esc(x.reply.snippet.slice(0, 160))}”</p>` : ""}
+      </article>`;
+    };
+    const contactGroup = (name, list) => (list.length ? `<section><h3 class="contact-group">${name}</h3><div class="contact-grid">${list.map(contactCard).join("")}</div></section>` : "");
+    if (contacts.length) pages.kontakter = () => `<h2 class="section-title">Kontakter</h2>
+      ${ph && ph.list && !ph.list.ok ? `<div class="funk-warn">${ICON.target}<span>Anmälningslistan kunde inte läsas just nu, så senast hämtade uppgifter visas.</span></div>` : ""}
+      ${contactGroup("Cupens kontakter", contacts.filter((x) => !x.editable))}
+      ${contactGroup("Klubbarnas kontaktpersoner", contacts.filter((x) => x.editable).sort((a, b) => a.role.localeCompare(b.role, "sv")))}
+      ${ph ? `<p class="muted" style="margin:12px 0 0;font-size:13px">Mobilnummer finns till ${withPhone} av ${clubContacts} klubbar. De hämtas från kolumnen Mobil i anmälningslistan, annars från svar på utskicket. Syns bara för funktionärer.</p>` : ""}`;
     if (PUSH && pushKey()) pages.anvandning = () => funkUsageSection();
     if ((D.notes || []).length) pages.anteckningar = () => `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>`;
 
