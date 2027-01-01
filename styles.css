@@ -923,3 +923,26 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 .wc-chip svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .phone-note { flex-basis: 100%; margin: 6px 0 0; font-size: 13px; color: var(--muted, #6b6a70); }
 .locker b + small { font-weight: 700; color: var(--ink); white-space: nowrap; }
+
+/* SMS till lagledarna */
+.sms-offer { margin-top: 10px; }
+#sms-dlg { box-sizing: border-box; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; border: 0; border-radius: 18px; padding: 16px; background: var(--card); color: var(--ink); }
+#sms-dlg::backdrop { background: rgba(0,0,0,.55); }
+#sms-dlg textarea { width: 100%; box-sizing: border-box; font-weight: 400; }
+.sms-head, .sms-pick { display: flex; justify-content: space-between; align-items: center; }
+.sms-head h3 { margin: 0; }
+.sms-head .msg-x { min-width: 44px; min-height: 44px; }
+.sms-pick { margin: 14px 0 4px; font-size: 14px; }
+.sms-pick .linkbtn { padding: 8px 6px; }
+.sms-list { border: 1px solid var(--line); border-radius: 12px; padding: 2px 12px; }
+.sms-list .fl-check, .sms-mode .fl-check { min-height: 48px; }
+.sms-list .fl-check + .fl-check { border-top: 1px solid var(--line); }
+.sms-list .av { width: 28px; height: 28px; font-size: 10px; }
+.sms-list .off { opacity: .55; }
+.sms-list i { margin-left: auto; font-style: normal; font-size: 12.5px; color: #1a7f37; white-space: nowrap; }
+.sms-list small, .sms-mode small { display: block; color: var(--muted); font-size: 12.5px; }
+.sms-mode { margin: 8px 0 12px; }
+.sms-go { position: sticky; bottom: 0; box-shadow: 0 0 0 10px var(--card); width: 100%; box-sizing: border-box; justify-content: center; text-align: center; }
+.sms-go:not([href]) { opacity: .5; cursor: default; }
+.sms-note { margin: 10px 0 0; font-size: 12.5px; }
+@media (prefers-color-scheme: dark) { .sms-list i { color: #6fd08c; } }

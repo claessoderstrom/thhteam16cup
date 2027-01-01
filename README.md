@@ -33,6 +33,9 @@ så hämtar alla telefoner den nya versionen direkt.
 Funktionärer publicerar meddelanden från funktionärssidan (`#funk`). De sparas i `messages.json`
 i repot via GitHubs API och visas som en banner för alla (appen hämtar filen varje minut).
 
+Efter publicering (och vid tidsjustering) kan samma text skickas som SMS till klubbarnas kontaktpersoner. Appen öppnar
+telefonens SMS-app med nummer och text ifyllda (`openSms` i `app.js`), så inget skickas av appen och ingen SMS-tjänst behövs.
+
 Första gången behövs en GitHub-nyckel (fine-grained personal access token) med
 **Contents: Read and write** för bara det här repot. Den klistras in på funktionärssidan och
 sparas krypterad i `funk-token.enc.json` – den kan bara låsas upp med funktionärsinloggningen.
