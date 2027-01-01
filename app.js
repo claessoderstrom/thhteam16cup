@@ -1282,44 +1282,54 @@
     const d = t.replace(/[\s\-()]/g, "");
     return /^\+(?!46)\d{8,15}$/.test(d) ? d : "";
   };
-  // iPhone tar bara med alla mottagare i formen sms://open?addresses=…, Android vill ha numren direkt efter sms:
-  const smsHref = (nums, text) => {
-    const body = encodeURIComponent(text);
-    if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) return `sms://open?addresses=${nums.join(",")}&body=${body}`;
-    return `sms:${nums.join(",")}?body=${body}`;
-  };
+  // iPhone och Android vill ha länken på olika sätt. Alltid en mottagare per SMS, så att ingen ser någon annans nummer.
+  const smsHref = (num, text) => (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? `sms://open?addresses=${num}&body=` : `sms:${num}?body=`) + encodeURIComponent(text);
+  // Vilka som är klara sparas på telefonen i tre timmar, om appen skulle laddas om medan SMS-appen är öppen.
+  const SMS_DONE = "thhcup-sms";
+  const smsSaved = (text) => { try { const x = JSON.parse(localStorage.getItem(SMS_DONE)); return x && x.for === text && Date.now() - x.at < 3 * 36e5 ? x : null; } catch (e) { return null; } };
   const smsText = (text) => `${C.name}: ${text}\n\nSchema och info: ${appUrl()}`;
   const smsDelayText = (m) => (m ? `Schemat ligger ${delayText(m)}. Alla tider i appen är uppdaterade, kolla er nästa match.` : "Matcherna går enligt ursprungliga tider igen. Kolla er nästa match i appen.");
   function openSms(text) {
     const old = document.getElementById("sms-dlg"); if (old) old.remove();
     const people = (funk.smsTo || []).map((x) => ({ ...x, num: smsNumber(x.phone) })), can = people.filter((x) => x.num);
-    const done = new Set();
+    const saved = smsSaved(text), done = new Set(saved ? saved.done : []); // nummer som öppnats i SMS-appen
     const dlg = document.createElement("dialog");
     dlg.id = "sms-dlg"; dlg.setAttribute("aria-labelledby", "sms-title");
     dlg.innerHTML = `<form method="dialog"><div class="sms-head"><h3 id="sms-title">💬 SMS till lagledarna</h3><button class="msg-x" aria-label="Stäng">×</button></div></form>
-      <label class="fl">Text<textarea class="select" rows="6">${esc(smsText(text))}</textarea></label>
-      <div class="sms-pick"><b>Mottagare</b><span><button type="button" class="linkbtn" data-all="1">Alla</button> <button type="button" class="linkbtn" data-all="">Inga</button></span></div>
+      <label class="fl">Text<textarea class="select" rows="5">${esc(saved ? saved.text : smsText(text))}</textarea></label>
+      <div class="sms-pick"><b class="sms-count" aria-live="polite"></b><span><button type="button" class="linkbtn" data-restart hidden>Börja om</button> <button type="button" class="linkbtn" data-all="1">Alla</button> <button type="button" class="linkbtn" data-all="">Inga</button></span></div>
       <div class="sms-list">${people.map((x, i) => `<label class="fl-check${x.num ? "" : " off"}"><input type="checkbox" value="${i}" ${x.num ? "checked" : "disabled"}>${avatar(x.team)}<span>${esc(x.role)}<small>${esc([x.name, x.num ? x.phone : "mobilnummer saknas"].filter(Boolean).join(" · "))}</small></span><i></i></label>`).join("")}</div>
-      <div class="sms-mode"><label class="fl-check"><input type="radio" name="sms-mode" value="all" checked><span>Ett SMS till alla<small>Kan bli en gruppchatt där alla ser varandras nummer</small></span></label>
-        <label class="fl-check"><input type="radio" name="sms-mode" value="one"><span>Ett SMS i taget<small>Ingen ser de andras nummer</small></span></label></div>
       <a class="btn sms-go"></a><p class="muted sms-note"></p>`;
     document.body.appendChild(dlg);
     const go = dlg.querySelector(".sms-go"), ta = dlg.querySelector("textarea"), note = dlg.querySelector(".sms-note");
     const boxes = [...dlg.querySelectorAll(".sms-list input")];
-    const one = () => dlg.querySelector("[name=sms-mode]:checked").value === "one";
     const picked = () => boxes.filter((b) => b.checked).map((b) => people[+b.value]);
-    const next = () => picked().find((x) => !done.has(x));
+    const next = () => picked().find((x) => !done.has(x.num));
+    const save = () => { try { localStorage.setItem(SMS_DONE, JSON.stringify({ for: text, text: ta.value, done: [...done], at: Date.now() })); } catch (e) {} };
     function update() {
-      const p = picked(), n = next(), body = ta.value.trim();
-      boxes.forEach((b) => { b.closest("label").querySelector("i").textContent = one() && done.has(people[+b.value]) ? "✓ öppnat" : ""; });
-      const to = one() ? (n ? [n] : []) : p;
-      if (to.length && body) go.href = smsHref([...new Set(to.map((x) => x.num))], body); else go.removeAttribute("href");
-      go.textContent = !can.length ? "Inga mobilnummer" : !p.length ? "Välj mottagare" : !body ? "Skriv en text" : !one() ? `Öppna SMS till ${p.length} lagledare` : n ? `Öppna SMS till ${n.role} (${p.filter((x) => done.has(x)).length + 1} av ${p.length})` : "Alla är öppnade ✓";
-      note.textContent = "Telefonens SMS-app öppnas med allt ifyllt. Inget skickas förrän du trycker på skicka där." + (/iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent) ? "" : " På en dator kan det krävas att mobilen är kopplad, så gör det helst från mobilen.");
+      const p = picked(), n = next(), body = ta.value.trim(), ok = p.filter((x) => done.has(x.num)).length;
+      boxes.forEach((b) => {
+        const x = people[+b.value], row = b.closest("label"), is = done.has(x.num);
+        row.classList.toggle("done", is); row.classList.toggle("next", !!n && x === n);
+        row.querySelector("i").innerHTML = is ? `✓ Klar <a href="${esc(smsHref(x.num, body))}">Öppna igen</a>` : "";
+      });
+      dlg.querySelector(".sms-count").textContent = ok ? `${ok} av ${p.length} klara` : "Mottagare";
+      dlg.querySelector("[data-restart]").hidden = !done.size;
+      if (n && body) go.href = smsHref(n.num, body); else go.removeAttribute("href");
+      const finished = p.length > 0 && !n;
+      go.classList.toggle("finished", finished);
+      go.textContent = !can.length ? "Inga mobilnummer" : !p.length ? "Välj mottagare" : finished ? "Alla är klara ✓ Stäng" : !body ? "Skriv en text" : `${ok ? "Nästa" : "Öppna SMS"}: ${n.role} (${ok + 1} av ${p.length})`;
+      note.textContent = "Varje lagledare får ett eget SMS, så ingen ser någon annans nummer. Tryck på skicka i SMS-appen, gå tillbaka hit och ta nästa." + (/iPhone|iPad|iPod|Android|Macintosh/.test(navigator.userAgent) ? "" : " På en dator kan det krävas att mobilen är kopplad, så gör det helst från mobilen.");
     }
-    go.addEventListener("click", () => { if (!go.hasAttribute("href")) return; if (one()) { const n = next(); setTimeout(() => { done.add(n); update(); }, 300); } });
+    go.addEventListener("click", (e) => {
+      if (go.classList.contains("finished")) { e.preventDefault(); dlg.close(); return; }
+      if (!go.hasAttribute("href")) return;
+      done.add(next().num); save(); // sparas direkt, men sidan ritas om först när länken har öppnats
+      setTimeout(() => { update(); const row = dlg.querySelector(".sms-list .next"); if (row) row.scrollIntoView({ block: "nearest" }); }, 300);
+    });
     dlg.querySelectorAll("[data-all]").forEach((b) => b.addEventListener("click", () => { boxes.forEach((x) => { x.checked = !!b.dataset.all && !x.disabled; }); update(); }));
-    dlg.addEventListener("input", (e) => { if (e.target === ta || e.target.name === "sms-mode") done.clear(); update(); });
+    dlg.querySelector("[data-restart]").addEventListener("click", () => { done.clear(); save(); update(); });
+    dlg.addEventListener("input", (e) => { if (e.target === ta && done.size) save(); update(); });
     dlg.addEventListener("close", () => dlg.remove());
     window.addEventListener("hashchange", () => dlg.remove(), { once: true });
     update(); dlg.showModal();

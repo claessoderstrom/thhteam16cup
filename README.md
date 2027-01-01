@@ -36,6 +36,7 @@ Varje meddelande har en **Dela**-knapp som öppnar telefonens delningsmeny med t
 
 Efter publicering (och vid tidsjustering) kan samma text skickas som SMS till klubbarnas kontaktpersoner. Appen öppnar
 telefonens SMS-app med nummer och text ifyllda (`openSms` i `app.js`), så inget skickas av appen och ingen SMS-tjänst behövs.
+Varje kontaktperson får ett eget SMS, så att ingen ser någon annans nummer.
 
 Första gången behövs en GitHub-nyckel (fine-grained personal access token) med
 **Contents: Read and write** för bara det här repot. Den klistras in på funktionärssidan och
