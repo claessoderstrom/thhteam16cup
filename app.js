@@ -326,11 +326,11 @@
         </g>
         <rect x="100" y="${T}" width="2000" height="1020" rx="260" class="boards"/>
         <g class="contest wide">
-          <rect x="1420" y="1250" width="180" height="130" rx="30" class="wc"/>
-          <text x="1510" y="1315" class="wct">WC</text>
-          <rect x="1630" y="1250" width="620" height="130" rx="30"/>
-          <g transform="translate(1666 1285) scale(2.5)" class="ico">${ICON.trophy.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text x="1990" y="1315">TÄVLINGAR</text>
+          <rect x="2070" y="1250" width="180" height="130" rx="30" class="wc"/>
+          <text x="2160" y="1315" class="wct">WC</text>
+          <rect x="1420" y="1250" width="620" height="130" rx="30"/>
+          <g transform="translate(1456 1285) scale(2.5)" class="ico">${ICON.trophy.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <text x="1780" y="1315">TÄVLINGAR</text>
         </g>
         <g class="entrance big">
           <path d="M210 1236 L150 1196" class="arrow"/>
@@ -364,11 +364,11 @@
       <svg viewBox="-200 0 2440 1490" role="img" aria-label="Karta över isen: Hyllan (ledarfika, endast ledare) längs hela vänstra kortsidan bakom Plan 1. Plan 1 i vänstra änden och Plan 2 i högra änden, fram till sargen strax innanför de blå linjerna. Mittzonen är vilozon för avbytare, ledare och ispersonal. Spelarbås på nedre långsidan med speakerbås i mitten vid röda linjen. Entré och försäljning uppe till höger. Påfyllning av vattenflaskor i sliprummet mitt på högra kortsidan, under matchklockan. Trekamp i bortglömda gången i nedre högra hörnet. Tävlingar och publiktoaletter uppe till vänster, bortanför läktaren. Bakom båsen, från där rinkens kurva slutar bort till Hyllan, är ett avspärrat spelar- och ledarområde.">
         <defs><pattern id="hatch" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#e9ecf0"/><rect width="10" height="28" fill="#dde2e8"/></pattern><clipPath id="rinkclip"><rect x="100" y="200" width="2000" height="1020" rx="260"/></clipPath></defs>
         <g class="contest wide">
-          <rect x="-180" y="34" width="620" height="130" rx="30"/>
-          <g transform="translate(-144 69) scale(2.5)" class="ico">${ICON.trophy.replace(/<\/?svg[^>]*>/g, "")}</g>
-          <text x="190" y="99">TÄVLINGAR</text>
-          <rect x="470" y="34" width="180" height="130" rx="30" class="wc"/>
-          <text x="560" y="99" class="wct">WC</text>
+          <rect x="30" y="34" width="620" height="130" rx="30"/>
+          <g transform="translate(66 69) scale(2.5)" class="ico">${ICON.trophy.replace(/<\/?svg[^>]*>/g, "")}</g>
+          <text x="400" y="99">TÄVLINGAR</text>
+          <rect x="-180" y="34" width="180" height="130" rx="30" class="wc"/>
+          <text x="-90" y="99" class="wct">WC</text>
         </g>
         <g class="shelf">
           <rect x="-180" y="200" width="200" height="1020" rx="28"/>
