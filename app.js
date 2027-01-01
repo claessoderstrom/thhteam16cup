@@ -990,6 +990,18 @@
   };
   const lvl = (m) => MSG_LEVELS[m.level] || MSG_LEVELS.info;
   const msgLabel = (m) => lvl(m).label;
+  // Dela-knapp på varje meddelande: öppnar telefonens delningsmeny med texten och en länk till appen.
+  // Länken ligger i själva texten, eftersom vissa appar annars bara tar med det ena. Utan delningsmeny kopieras texten.
+  const MSG_SHARE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`;
+  const shareBtn = (head, text) => `<button type="button" class="msg-share" data-share="${esc(`${head}\n${text}`)}">${MSG_SHARE_ICON}<span>Dela</span></button>`;
+  async function shareMsg(b) {
+    const text = `${b.dataset.share}\n\nSchema och info: ${appUrl()}`;
+    if (navigator.share) {
+      try { await navigator.share({ text }); return; } catch (e) { if (e.name === "AbortError" || e.name === "InvalidStateError") return; }
+    }
+    try { await navigator.clipboard.writeText(text); b.querySelector("span").textContent = "Kopierad ✓"; }
+    catch (e) { prompt("Kopiera meddelandet:", text); }
+  }
   // Lunchruta i appen: från 5 min före till 20 min in i sittningen, för lagen man följer
   // (eller för alla i sittningen om man inte följer något lag). Följer tidsjusteringen.
   function lunchBanner() {
@@ -1002,8 +1014,9 @@
       if (favs.length && !mine.length) return "";
       const show = mine.length ? mine : ids, names = show.map(teamName);
       const list = names.length > 1 ? names.slice(0, -1).join(", ") + " och " + names[names.length - 1] : names[0];
-      return `<a class="msg lunch" href="#schema" role="status"><span class="lunch-logos" aria-hidden="true">${show.map(avatar).join("")}</span>
-        <div class="msg-body"><b>🍽️ Lunch kl ${e.start}${st.min < start ? ` · om ${start - st.min} min` : " · nu"}</b><div><strong>${esc(list)}</strong> – i föreningslokalen (samma lokal som ledargenomgången). Kort om tid, ca 25 min – kom i tid!</div></div></a>`;
+      const info = "i föreningslokalen (samma lokal som ledargenomgången). Kort om tid, ca 25 min – kom i tid!";
+      return `<div class="msg lunch" role="status"><span class="lunch-logos" aria-hidden="true">${show.map(avatar).join("")}</span>
+        <div class="msg-body"><a class="msg-link" href="#schema"><b>🍽️ Lunch kl ${e.start}${st.min < start ? ` · om ${start - st.min} min` : " · nu"}</b><div><strong>${esc(list)}</strong> – ${info}</div></a>${shareBtn(`🍽️ Lunch kl ${e.start} – ${C.name}`, `${list} – ${info}`)}</div></div>`;
     }).join("");
   }
   function renderMsgbar() {
@@ -1011,11 +1024,13 @@
     if (!el) return;
     const hidden = hiddenMsgs();
     const list = messages.filter((m) => !hidden.includes(m.id)).slice(0, 3);
-    el.innerHTML = lunchBanner() + (delay.min ? `<a class="msg delay" href="#schema" role="status"><span class="msg-ico" aria-hidden="true">⏱</span>
-      <div class="msg-body"><b>Tidsjustering</b><div>Schemat ligger ${delayText(delay.min)}. Alla tider i appen är uppdaterade – kolla din nästa match.</div></div></a>` : "") + list.map((m) => `<div class="msg${lvl(m).cls}" role="status">
+    const delayMsg = delay.min ? `Schemat ligger ${delayText(delay.min)}. Alla tider i appen är uppdaterade – kolla din nästa match.` : "";
+    el.innerHTML = lunchBanner() + (delay.min ? `<div class="msg delay" role="status"><span class="msg-ico" aria-hidden="true">⏱</span>
+      <div class="msg-body"><a class="msg-link" href="#schema"><b>Tidsjustering</b><div>${delayMsg}</div></a>${shareBtn(`⏱ Tidsjustering – ${C.name}`, delayMsg)}</div></div>` : "") + list.map((m) => `<div class="msg${lvl(m).cls}" role="status">
       <span class="msg-ico" aria-hidden="true">${lvl(m).ico}</span>
-      <div class="msg-body"><b>${msgLabel(m)}${clock(m.time) ? ` · kl ${clock(m.time)}` : ""}</b><div>${esc(m.text)}</div></div>
+      <div class="msg-body"><b>${msgLabel(m)}${clock(m.time) ? ` · kl ${clock(m.time)}` : ""}</b><div>${esc(m.text)}</div>${shareBtn(`${lvl(m).ico} ${msgLabel(m)} – ${C.name}${clock(m.time) ? ` (skickat ${clock(m.time)})` : ""}`, m.text)}</div>
       <button class="msg-x" data-hide="${esc(m.id)}" aria-label="Dölj meddelandet">×</button></div>`).join("");
+    el.querySelectorAll("[data-share]").forEach((b) => b.addEventListener("click", () => shareMsg(b)));
     el.querySelectorAll("[data-hide]").forEach((b) => b.addEventListener("click", () => {
       const h = hiddenMsgs().concat(b.dataset.hide);
       try { localStorage.setItem(MSG_HIDDEN, JSON.stringify(h.slice(-50))); } catch (e) {}
