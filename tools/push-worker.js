@@ -433,7 +433,8 @@ async function readSignups(env) {
 }
 
 // ---------- Arbetsschemat för föräldrarna ----------
-// SharePoint-listan är källan: här läses den bara, aldrig skrivs. En rad per person och pass. Namnen lämnas bara ut med
+// SharePoint-listan är källan: här läses den bara, aldrig skrivs. En rad per person och pass (namnet "Alla" = alla).
+// Start kan vara "Hela dagen" och Slut "klart". Namnen lämnas bara ut med
 // admin-nyckeln (funktionärsinloggningen) och får aldrig läggas i repot. KV: "work" = senast lästa schemat,
 // "work:told" = det schema som telefonerna senast fick besked om, "wf:<telefon>" = namnen som en telefon följer.
 const WORK_LIST = "Arbetsschema"; // listans namn på samma sajt som anmälningslistan
@@ -448,7 +449,7 @@ const DAYS = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "l�
 // Dagen som text, eller ur en datumkolumn (som SharePoint lämnar i UTC).
 const dayText = (v) => { if (!/^\d{4}-\d\d-\d\dT/.test(v)) return String(v).trim(); const d = new Date(sthlm(new Date(v)).date); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 const WORK_COLS = { people: /^(namn|förälder|föräldrar|person|personal|vem|bemanning|funktionär)/, start: /^(start|från|börja)/, end: /^(slut|till|stopp)/, time: /^(tid|pass|klockslag|när)/,
-  task: /^(uppgift|arbetsuppgift|station|roll|arbete|syssla|vad)/, place: /^(plats|lokal|var$)/, day: /^(dag|datum)/ };
+  task: /^(uppgift|arbetsuppgift|station|roll|arbete|syssla|vad)/, place: /^(plats|lokal|var$)/, day: /^(dag|datum)/, note: /^(anteckning|kommentar|info)/ };
 export const workKey = (s) => String(s).normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
 // Listans rader -> passen. columns = [{ name, displayName }], items = Graphs listobjekt. Kolumnerna känns igen på visningsnamnet.
 export function parseWork(columns, items) {
@@ -458,14 +459,16 @@ export function parseWork(columns, items) {
   for (const { fields: f = {} } of items) {
     const at = (k) => (c[k] && f[c[k]] != null ? f[c[k]] : ""), [start, end] = c.start ? [oneTime(at("start")), oneTime(at("end"))] : timeSpan(at("time"));
     const people = c.people.flatMap((n) => String(f[n] == null ? "" : f[n]).split(/\s*(?:[,;/&+\n]|\soch\s)\s*/)).map((x) => x.replace(/\s+/g, " ").trim().slice(0, 80)).filter((x) => /\p{L}/u.test(x));
-    if (!people.length || !start) continue;
-    const s = { day: dayText(at("day")).slice(0, 40), start, end, task: String(at("task")).trim().slice(0, 120), place: String(at("place")).trim().slice(0, 80) }, k = JSON.stringify(s);
+    const label = !start && c.start ? String(at("start")).trim().slice(0, 20) : "", note = String(at("note")).trim().slice(0, 300);
+    if (!people.length || !(start || label)) continue;
+    const s = { day: dayText(at("day")).slice(0, 40), start: start || label, end: start && !end && /^klart$/i.test(String(at("end")).trim()) ? "klart" : end, task: String(at("task")).trim().slice(0, 120), place: String(at("place")).trim().slice(0, 80) }, k = JSON.stringify(s);
     if (!index[k]) { index[k] = { ...s, people: [] }; shifts.push(index[k]); }
     for (const p of people) if (!index[k].people.some((x) => workKey(x) === workKey(p))) index[k].people.push(p);
+    if (note) for (const p of people) (index[k].notes = index[k].notes || {})[workKey(p)] = note; // t.ex. vilken förälder i familjen
   }
   if (!shifts.length) throw new Error("Hittar inga pass i listan.");
-  const days = [...new Set(shifts.map((s) => s.day))];
-  return shifts.map((s, i) => [s, i]).sort(([a, i], [b, j]) => days.indexOf(a.day) - days.indexOf(b.day) || a.start.localeCompare(b.start) || i - j).map(([s]) => s);
+  const days = [...new Set(shifts.map((s) => s.day))], first = (s) => (/^\d/.test(s.start) ? s.start : ""); // "Hela dagen" överst
+  return shifts.map((s, i) => [s, i]).sort(([a, i], [b, j]) => days.indexOf(a.day) - days.indexOf(b.day) || first(a).localeCompare(first(b)) || i - j).map(([s]) => s);
 }
 const workSpan = (s) => `${s.start}${s.end ? "–" + s.end : ""}`;
 // Vad som ändrats för varje person: { namnnyckel: { name, text } }
@@ -489,7 +492,8 @@ export function workDiff(before, after) {
 }
 // Notisen för en telefon: bara ändringar för namnen den följer (null = inget som rör den).
 export function personalizeWork(msg, names) {
-  const mine = (names || []).map((n) => msg.work[workKey(n)]).filter(Boolean);
+  if (!names || !names.length) return null;
+  const mine = names.map((n) => msg.work[workKey(n)]).concat(msg.work.alla).filter(Boolean);
   if (!mine.length) return null;
   const { work, ...rest } = msg;
   return { ...rest, body: mine.map((x) => (names.length > 1 ? `${x.name}: ${x.text}` : x.text)).join("\n").slice(0, 600) };

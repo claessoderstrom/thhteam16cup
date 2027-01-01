@@ -608,7 +608,7 @@
     const work = onWork(); // på arbetsschemat handlar texten om de egna passen
     let inner;
     if (env.ios && !env.standalone) {
-      inner = `<p style="margin:0">${work ? "Vill du få en notis om dina pass ändras?" : "Vill du få en notis när schemat justeras eller när det händer något under dagen?"} På iPhone lägger du först till appen på hemskärmen. Öppna sedan appen därifrån så får du frågan om notiser.</p>
+      inner = `<p style="margin:0">${work ? "Vill du få en notis om era pass ändras?" : "Vill du få en notis när schemat justeras eller när det händer något under dagen?"} På iPhone lägger du först till appen på hemskärmen. Öppna sedan appen därifrån så får du frågan om notiser.</p>
         <button class="btn" id="push-guide" style="margin-top:10px">Visa hur</button>`;
     } else if (!env.supported) {
       if (env.ios) inner = `<p style="margin:0">Notiser kräver iOS 16.4 eller senare. Uppdatera telefonen för att kunna slå på dem.</p>`;
@@ -616,16 +616,16 @@
     } else if (!pushState.checked) {
       inner = `<p class="muted" style="margin:0">Kontrollerar…</p>`;
     } else if (work && pushState.sub && Notification.permission === "granted") {
-      inner = funk.workSync === "ok" ? `<p style="margin:0"><b>Notiser är på.</b> Du får en notis om dina pass ändras. Den kommer några minuter efter ändringen.</p>`
-        : funk.workSync === "err" ? `<p style="margin:0 0 10px">Notiserna för dina pass kunde inte slås på.</p><button class="btn ghost" id="work-retry">Försök igen</button>`
-        : `<p class="muted" style="margin:0">Slår på notiser för dina pass…</p>`;
+      inner = funk.workSync === "ok" ? `<p style="margin:0"><b>Notiser är på.</b> Du får en notis om era pass ändras. Den kommer några minuter efter ändringen.</p>`
+        : funk.workSync === "err" ? `<p style="margin:0 0 10px">Notiserna för era pass kunde inte slås på.</p><button class="btn ghost" id="work-retry">Försök igen</button>`
+        : `<p class="muted" style="margin:0">Slår på notiser för era pass…</p>`;
     } else if (pushState.sub && Notification.permission === "granted") {
       inner = `<p style="margin:0 0 10px"><b>Notiser är på.</b> Du får en notis när schemat justeras och vid viktiga meddelanden under cupdagen. ${lunchScope()}</p>
         <button class="btn ghost" id="push-off" ${pushState.busy ? "disabled" : ""}>Stäng av notiser</button>`;
     } else if (Notification.permission === "denied") {
       inner = `<p style="margin:0">Notiser är blockerade för appen. Tillåt dem i telefonens eller webbläsarens inställningar och ladda om sidan.</p>`;
     } else {
-      inner = `<p style="margin:0 0 10px">${work ? "Få en notis i telefonen om dina pass ändras. Du får också viktiga meddelanden under cupdagen." : `Få en notis direkt i telefonen inför ditt lags matcher, när det är dags för lunch, när schemat justeras och vid viktiga meddelanden under cupdagen. ${lunchScope()}`}</p>
+      inner = `<p style="margin:0 0 10px">${work ? "Få en notis i telefonen om era pass ändras. Du får också viktiga meddelanden under cupdagen." : `Få en notis direkt i telefonen inför ditt lags matcher, när det är dags för lunch, när schemat justeras och vid viktiga meddelanden under cupdagen. ${lunchScope()}`}</p>
         <button class="btn" id="push-on" ${pushState.busy ? "disabled" : ""}>${pushState.busy ? "Slår på…" : "🔔 Få notiser"}</button>`;
     }
     return `<section class="card info-card push-card" id="push-card"><h3>🔔 Notiser</h3>${inner}${pushState.error ? `<p class="funk-status err">${esc(pushState.error)}</p>` : ""}</section>`;
@@ -1551,10 +1551,11 @@
   const writeLS = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const workKey = (s) => String(s).normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
   const workFavs = () => readLS(WORK_FAV) || [];
+  const isAll = (n) => workKey(n) === "alla"; // gemensamma pass visas för alla
   const isWorkFav = (n) => workFavs().some((x) => workKey(x) === workKey(n));
   const workData = () => { if (funk.work === undefined) funk.work = readLS(WORK_CACHE); return funk.work; };
   const workShifts = () => (workData() || {}).shifts || [];
-  const workNames = () => { const o = {}; workShifts().forEach((s) => s.people.forEach((p) => { o[workKey(p)] = o[workKey(p)] || p; })); return Object.values(o).sort((a, b) => a.localeCompare(b, "sv")); };
+  const workNames = () => { const o = {}; workShifts().forEach((s) => s.people.filter((p) => !isAll(p)).forEach((p) => { o[workKey(p)] = o[workKey(p)] || p; })); return Object.values(o).sort((a, b) => a.localeCompare(b, "sv")); };
   const onWork = () => location.hash === "#funk/arbete";
   function loadWork() {
     if (!PUSH || !pushKey() || funk.workLoading) return;
@@ -1592,27 +1593,28 @@
     return `${+C.date.slice(0, 4) - (mon > 7 ? 1 : 0)}-${String(mon).padStart(2, "0")}-${String(m ? m[1] : w[1]).padStart(2, "0")}`;
   }
   function workState(s) {
-    const d = workDate(s); if (!d) return "";
-    const t = now(), from = new Date(`${d}T${s.start}:00`), to = new Date(`${d}T${s.end || s.start}:00`);
+    const d = workDate(s); if (!d || !/^\d/.test(s.start)) return ""; // "Hela dagen"
+    const t = now(), from = new Date(`${d}T${s.start}:00`), to = new Date(`${d}T${s.end === "klart" ? "23:59" : s.end || s.start}:00`);
     return t >= to ? "past" : t >= from ? "now" : "next";
   }
-  const myShifts = () => workShifts().filter((s) => s.people.some(isWorkFav));
+  const myShifts = () => workShifts().filter((s) => s.people.some((p) => isWorkFav(p) || isAll(p)));
   const workTime = (s) => `${s.start}${s.end ? "–" + s.end : ""}`;
   function workTile() {
     if (!workShifts().length) return workData() && workData().connected === false ? "Kommer snart" : "Se när du jobbar";
-    if (!workFavs().length) return "Välj ditt namn och se dina pass";
-    const s = myShifts().find((x) => /now|next/.test(workState(x)));
+    if (!workFavs().length) return "Välj spelare och se era pass";
+    const left = myShifts().filter((x) => /now|next/.test(workState(x))), s = left.find((x) => x.people.some(isWorkFav)) || left[0];
     return s ? `${workState(s) === "now" ? "Nu" : "Nästa"}: ${s.day && workDate(s) !== C.date ? s.day + " " : ""}${workTime(s)} ${s.task}` : "Inga fler pass";
   }
   function workList(list, all) {
     const favs = workFavs(), days = [...new Set(list.map((s) => s.day))], first = all ? null : list.find((s) => workState(s) === "next");
     return days.map((d) => `${d ? `<h4 class="work-day">${cap(d)}</h4>` : ""}${list.filter((s) => s.day === d).map((s) => {
-      const st = workState(s), who = all ? [] : s.people.filter(isWorkFav), others = all ? s.people : s.people.filter((p) => !isWorkFav(p));
+      const st = workState(s), who = all ? [] : s.people.filter(isWorkFav), others = s.people.filter((p) => all || (!isWorkFav(p) && !isAll(p)));
+      const notes = all ? [] : [...new Set(s.people.filter((p) => isWorkFav(p) || isAll(p)).map((p) => (s.notes || {})[workKey(p)]).filter(Boolean))];
       return `<div class="work-shift${st === "past" ? " past" : ""}${st === "now" || s === first ? " cur" : ""}${all && s.people.some(isWorkFav) ? " mine" : ""}">
         <b class="work-time">${esc(workTime(s))}</b>
         <div><b>${esc(s.task || "Arbetspass")}</b>${st === "now" ? ` <span class="work-tag">Nu</span>` : s === first ? ` <span class="work-tag">Nästa</span>` : ""}
-          ${s.place ? `<small>${esc(s.place)}</small>` : ""}${favs.length > 1 && who.length ? `<small><b>${listJoin(who.map(esc))}</b></small>` : ""}
-          ${others.length ? `<small>${all ? "" : "Tillsammans med "}${listJoin(others.map((p) => (isWorkFav(p) ? `<b>★ ${esc(p)}</b>` : esc(p))))}</small>` : ""}</div></div>`; }).join("")}`).join("");
+          ${s.place ? `<small>${esc(s.place)}</small>` : ""}${notes.map((n) => `<small class="work-note">${esc(n)}</small>`).join("")}${favs.length > 1 && who.length ? `<small><b>${listJoin(who.map(esc))}</b></small>` : ""}
+          ${s.people.some(isAll) && !all ? `<small>Alla hjälps åt</small>` : ""}${others.length ? `<small>${all ? "" : "Tillsammans med "}${listJoin(others.map((p) => (isWorkFav(p) ? `<b>★ ${esc(p)}</b>` : esc(p))))}</small>` : ""}</div></div>`; }).join("")}`).join("");
   }
   function funkWorkSection() {
     const w = workData(), favs = workFavs(), names = workNames(), head = `<h3>📋 Arbetsschema</h3>`;
@@ -1621,13 +1623,13 @@
     const stale = funk.workOffline ? "Ingen kontakt just nu, så det senast hämtade schemat visas." : w.error ? `SharePoint-listan kunde inte läsas, så det senast hämtade schemat visas. ${esc(w.error)}` : "";
     const upd = new Date(w.time), info = isNaN(upd) ? "" : `<p class="muted work-upd">Schemat ändrades senast ${upd.getDate()}/${upd.getMonth() + 1} kl ${clock(w.time)}.</p>`;
     const warn = stale ? `<div class="funk-warn">${ICON.target}<span>${stale}</span></div>` : "";
-    if (!favs.length || funk.workPick) return `${warn}<section class="card info-card"><h3>📋 Vem är du?</h3>
-      <p style="margin:0 0 10px">Tryck på ditt namn så visas bara dina egna pass. Du kan välja flera, till exempel om ni är två i familjen som jobbar.</p>
+    if (!favs.length || funk.workPick) return `${warn}<section class="card info-card"><h3>📋 Välj spelare</h3>
+      <p style="margin:0 0 10px">Tryck på ditt barns namn så visas bara er familjs pass. Har du flera barn i laget kan du välja flera namn.</p>
       <input class="select" type="search" id="work-search" placeholder="Sök namn" aria-label="Sök namn" autocomplete="off">
       <div class="work-names">${names.map((n) => `<button type="button" class="work-name${isWorkFav(n) ? " on" : ""}" data-work-fav="${esc(n)}" aria-pressed="${isWorkFav(n)}"><span class="star${isWorkFav(n) ? " on" : ""}">${ICON.star}</span>${esc(n)}</button>`).join("")}</div>
-      ${favs.length ? `<button type="button" class="btn work-done" id="work-done">Visa mina pass</button>` : ""}</section>`;
+      ${favs.length ? `<button type="button" class="btn work-done" id="work-done">Visa våra pass</button>` : ""}</section>`;
     const mine = myShifts(), lost = favs.filter((f) => !names.some((n) => workKey(n) === workKey(f)));
-    return `${warn}<section class="card info-card"><h3>📋 ${favs.length > 1 ? "Våra pass" : "Mina pass"} <small><button type="button" class="linkbtn" id="work-change">Byt namn</button></small></h3>
+    return `${warn}<section class="card info-card"><h3>📋 Våra pass <small><button type="button" class="linkbtn" id="work-change">Byt namn</button></small></h3>
       <p class="work-who">★ ${listJoin(favs.map(esc))}</p>
       ${lost.length ? `<p class="muted" style="margin:0 0 10px">${listJoin(lost.map(esc))} finns inte i schemat just nu.</p>` : ""}
       ${workList(mine)}${info}</section>
