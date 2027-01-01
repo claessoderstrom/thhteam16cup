@@ -570,6 +570,7 @@
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(PUSH.vapid) });
     await pushPost("/subscribe", { subscription: sub.toJSON(), teams: getFavs() });
     pushState.sub = sub;
+    workFollow();
   }
   // Talar om för notistjänsten vilka lag telefonen följer (lunchnotiser går bara för de lagen).
   function pushSync() {
@@ -603,22 +604,27 @@
   function pushCard() {
     const env = pushEnv();
     if (!PUSH) return "";
+    const work = onWork(); // på arbetsschemat handlar texten om de egna passen
     let inner;
     if (env.ios && !env.standalone) {
-      inner = `<p style="margin:0">Vill du få en notis när schemat justeras eller när det händer något under dagen? På iPhone lägger du först till appen på hemskärmen. Öppna sedan appen därifrån så får du frågan om notiser.</p>
+      inner = `<p style="margin:0">${work ? "Vill du få en notis om dina pass ändras?" : "Vill du få en notis när schemat justeras eller när det händer något under dagen?"} På iPhone lägger du först till appen på hemskärmen. Öppna sedan appen därifrån så får du frågan om notiser.</p>
         <button class="btn" id="push-guide" style="margin-top:10px">Visa hur</button>`;
     } else if (!env.supported) {
       if (env.ios) inner = `<p style="margin:0">Notiser kräver iOS 16.4 eller senare. Uppdatera telefonen för att kunna slå på dem.</p>`;
       else return "";
     } else if (!pushState.checked) {
       inner = `<p class="muted" style="margin:0">Kontrollerar…</p>`;
+    } else if (work && pushState.sub && Notification.permission === "granted") {
+      inner = funk.workSync === "ok" ? `<p style="margin:0"><b>Notiser är på.</b> Du får en notis om dina pass ändras. Den kommer några minuter efter ändringen.</p>`
+        : funk.workSync === "err" ? `<p style="margin:0 0 10px">Notiserna för dina pass kunde inte slås på.</p><button class="btn ghost" id="work-retry">Försök igen</button>`
+        : `<p class="muted" style="margin:0">Slår på notiser för dina pass…</p>`;
     } else if (pushState.sub && Notification.permission === "granted") {
       inner = `<p style="margin:0 0 10px"><b>Notiser är på.</b> Du får en notis när schemat justeras och vid viktiga meddelanden under cupdagen. ${lunchScope()}</p>
         <button class="btn ghost" id="push-off" ${pushState.busy ? "disabled" : ""}>Stäng av notiser</button>`;
     } else if (Notification.permission === "denied") {
       inner = `<p style="margin:0">Notiser är blockerade för appen. Tillåt dem i telefonens eller webbläsarens inställningar och ladda om sidan.</p>`;
     } else {
-      inner = `<p style="margin:0 0 10px">Få en notis direkt i telefonen inför ditt lags matcher, när det är dags för lunch, när schemat justeras och vid viktiga meddelanden under cupdagen. ${lunchScope()}</p>
+      inner = `<p style="margin:0 0 10px">${work ? "Få en notis i telefonen om dina pass ändras. Du får också viktiga meddelanden under cupdagen." : `Få en notis direkt i telefonen inför ditt lags matcher, när det är dags för lunch, när schemat justeras och vid viktiga meddelanden under cupdagen. ${lunchScope()}`}</p>
         <button class="btn" id="push-on" ${pushState.busy ? "disabled" : ""}>${pushState.busy ? "Slår på…" : "🔔 Få notiser"}</button>`;
     }
     return `<section class="card info-card push-card" id="push-card"><h3>🔔 Notiser</h3>${inner}${pushState.error ? `<p class="funk-status err">${esc(pushState.error)}</p>` : ""}</section>`;
@@ -634,6 +640,7 @@
       pushState.busy = false; redraw();
     };
     const how = document.getElementById("push-guide"); if (how) how.addEventListener("click", () => showInstall(true));
+    const again = document.getElementById("work-retry"); if (again) again.addEventListener("click", () => { workFollow(); redraw(); });
     const on = document.getElementById("push-on"); if (on) on.addEventListener("click", act(pushOn));
     const off = document.getElementById("push-off"); if (off) off.addEventListener("click", act(pushOff));
   }
@@ -1535,6 +1542,118 @@
     }
   }
 
+  // ---------- arbetsschemat för föräldrarna (#funk/arbete) ----------
+  // Hämtas från notistjänsten (/work), som läser Excel-filen i SharePoint. Namnen finns bara bakom inloggningen.
+  // Det valda namnet och senast hämtade schemat sparas i telefonen (för dålig täckning) och tas bort vid utloggning.
+  const WORK_FAV = "thhcup.workNames", WORK_CACHE = "thhcup.workCache";
+  const readLS = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const writeLS = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const workKey = (s) => String(s).normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+  const workFavs = () => readLS(WORK_FAV) || [];
+  const isWorkFav = (n) => workFavs().some((x) => workKey(x) === workKey(n));
+  const workData = () => { if (funk.work === undefined) funk.work = readLS(WORK_CACHE); return funk.work; };
+  const workShifts = () => (workData() || {}).shifts || [];
+  const workNames = () => { const o = {}; workShifts().forEach((s) => s.people.forEach((p) => { o[workKey(p)] = o[workKey(p)] || p; })); return Object.values(o).sort((a, b) => a.localeCompare(b, "sv")); };
+  const onWork = () => location.hash === "#funk/arbete";
+  function loadWork() {
+    if (!PUSH || !pushKey() || funk.workLoading) return;
+    funk.workLoading = true; funk.workAt = Date.now();
+    funkPushApi("/work").then((r) => {
+      if (!funk.data) return; // utloggad under tiden
+      funk.workOffline = false;
+      const old = workData();
+      if (old && old.time && r.time && r.time < old.time) return; // servern kan visa en äldre version i någon minut
+      funk.work = r; writeLS(WORK_CACHE, r);
+    }).catch(() => { funk.workOffline = true; })
+      .then(() => { funk.workLoading = false; if (onFunk() && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
+  }
+  // Talar om för notistjänsten vilka namn telefonen följer. funk.workSync: undefined | "busy" | "ok" | "err"
+  async function workFollow() {
+    if (!PUSH || !pushKey() || !pushState.sub) return;
+    const names = workFavs(), sig = JSON.stringify([pushState.sub.endpoint, names]);
+    if (funk.workSig === sig) return;
+    funk.workSig = sig; funk.workSync = "busy";
+    try { await funkPushApi("/work/follow", { endpoint: pushState.sub.endpoint, names }); if (funk.workSig === sig) funk.workSync = "ok"; }
+    catch (e) { if (funk.workSig === sig) { funk.workSig = ""; funk.workSync = "err"; } }
+    const el = document.getElementById("push-card"); if (el && onWork()) { el.outerHTML = pushCard(); bindPush(); }
+  }
+  function workForget() { // vid utloggning
+    writeLS(WORK_FAV, null); writeLS(WORK_CACHE, null);
+    workFollow();
+    funk.work = undefined; funk.workAt = 0; funk.workAll = funk.workPick = false; funk.workSig = "";
+  }
+  // Passets datum: ur dagens rubrik ("fredag 8 januari", "8/1"), annars cupdagen. null = går inte att tolka.
+  function workDate(s) {
+    if (!s.day) return C.date;
+    const m = s.day.match(/(\d{1,2})\s*\/\s*(\d{1,2})/), w = s.day.toLowerCase().match(/(\d{1,2})\.?\s+(jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)/);
+    const mon = m ? +m[2] : w ? ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"].indexOf(w[2]) + 1 : 0;
+    if (!mon) return /lördag/i.test(s.day) ? C.date : null;
+    return `${+C.date.slice(0, 4) - (mon > 7 ? 1 : 0)}-${String(mon).padStart(2, "0")}-${String(m ? m[1] : w[1]).padStart(2, "0")}`;
+  }
+  function workState(s) {
+    const d = workDate(s); if (!d) return "";
+    const t = now(), from = new Date(`${d}T${s.start}:00`), to = new Date(`${d}T${s.end || s.start}:00`);
+    return t >= to ? "past" : t >= from ? "now" : "next";
+  }
+  const myShifts = () => workShifts().filter((s) => s.people.some(isWorkFav));
+  const workTime = (s) => `${s.start}${s.end ? "–" + s.end : ""}`;
+  function workTile() {
+    if (!workShifts().length) return workData() && workData().connected === false ? "Kommer snart" : "Se när du jobbar";
+    if (!workFavs().length) return "Välj ditt namn och se dina pass";
+    const s = myShifts().find((x) => /now|next/.test(workState(x)));
+    return s ? `${workState(s) === "now" ? "Nu" : "Nästa"}: ${s.day && workDate(s) !== C.date ? s.day + " " : ""}${workTime(s)} ${s.task}` : "Inga fler pass";
+  }
+  function workList(list, all) {
+    const favs = workFavs(), days = [...new Set(list.map((s) => s.day))], first = all ? null : list.find((s) => workState(s) === "next");
+    return days.map((d) => `${d ? `<h4 class="work-day">${cap(d)}</h4>` : ""}${list.filter((s) => s.day === d).map((s) => {
+      const st = workState(s), who = all ? [] : s.people.filter(isWorkFav), others = all ? s.people : s.people.filter((p) => !isWorkFav(p));
+      return `<div class="work-shift${st === "past" ? " past" : ""}${st === "now" || s === first ? " cur" : ""}${all && s.people.some(isWorkFav) ? " mine" : ""}">
+        <b class="work-time">${esc(workTime(s))}</b>
+        <div><b>${esc(s.task || "Arbetspass")}</b>${st === "now" ? ` <span class="work-tag">Nu</span>` : s === first ? ` <span class="work-tag">Nästa</span>` : ""}
+          ${s.place ? `<small>${esc(s.place)}</small>` : ""}${favs.length > 1 && who.length ? `<small><b>${listJoin(who.map(esc))}</b></small>` : ""}
+          ${others.length ? `<small>${all ? "" : "Tillsammans med "}${listJoin(others.map((p) => (isWorkFav(p) ? `<b>★ ${esc(p)}</b>` : esc(p))))}</small>` : ""}</div></div>`; }).join("")}`).join("");
+  }
+  function funkWorkSection() {
+    const w = workData(), favs = workFavs(), names = workNames(), head = `<h3>📋 Arbetsschema</h3>`;
+    if (!w) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${funk.workOffline || !PUSH || !pushKey() ? "Schemat kunde inte hämtas just nu. Försök igen om en stund." : "Hämtar schemat…"}</p></section>`;
+    if (!w.shifts.length) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${w.error ? `Schemat kunde inte läsas: ${esc(w.error)}` : "Schemat är inte klart än. Det visas här så fort det är på plats."}</p></section>`;
+    const stale = funk.workOffline ? "Ingen kontakt just nu, så det senast hämtade schemat visas." : w.error ? `Excel-filen kunde inte läsas, så det senast hämtade schemat visas. ${esc(w.error)}` : "";
+    const upd = new Date(w.time), info = isNaN(upd) ? "" : `<p class="muted work-upd">Schemat ändrades senast ${upd.getDate()}/${upd.getMonth() + 1} kl ${clock(w.time)}.</p>`;
+    const warn = stale ? `<div class="funk-warn">${ICON.target}<span>${stale}</span></div>` : "";
+    if (!favs.length || funk.workPick) return `${warn}<section class="card info-card"><h3>📋 Vem är du?</h3>
+      <p style="margin:0 0 10px">Tryck på ditt namn så visas bara dina egna pass. Du kan välja flera, till exempel om ni är två i familjen som jobbar.</p>
+      <input class="select" type="search" id="work-search" placeholder="Sök namn" aria-label="Sök namn" autocomplete="off">
+      <div class="work-names">${names.map((n) => `<button type="button" class="work-name${isWorkFav(n) ? " on" : ""}" data-work-fav="${esc(n)}" aria-pressed="${isWorkFav(n)}"><span class="star${isWorkFav(n) ? " on" : ""}">${ICON.star}</span>${esc(n)}</button>`).join("")}</div>
+      ${favs.length ? `<button type="button" class="btn work-done" id="work-done">Visa mina pass</button>` : ""}</section>`;
+    const mine = myShifts(), lost = favs.filter((f) => !names.some((n) => workKey(n) === workKey(f)));
+    return `${warn}<section class="card info-card"><h3>📋 ${favs.length > 1 ? "Våra pass" : "Mina pass"} <small><button type="button" class="linkbtn" id="work-change">Byt namn</button></small></h3>
+      <p class="work-who">★ ${listJoin(favs.map(esc))}</p>
+      ${lost.length ? `<p class="muted" style="margin:0 0 10px">${listJoin(lost.map(esc))} finns inte i schemat just nu.</p>` : ""}
+      ${workList(mine)}${info}</section>
+      ${pushCard()}
+      <section class="card info-card"><h3>Hela schemat <small><button type="button" class="linkbtn" id="work-all">${funk.workAll ? "Dölj" : "Visa"}</button></small></h3>
+      ${funk.workAll ? workList(workShifts(), true) : `<p class="muted" style="margin:0">Se alla pass och vilka som jobbar.</p>`}</section>`;
+  }
+  function bindWork() {
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+    if (workFavs().length) { if (pushState.checked) workFollow(); else pushCheck().then(workFollow); } // håller kopplingen färsk
+    if (!onWork()) return;
+    bindPush();
+    on("work-change", () => { funk.workPick = true; render(); window.scrollTo(0, 0); });
+    on("work-done", () => { funk.workPick = false; render(); window.scrollTo(0, 0); });
+    on("work-all", () => { funk.workAll = !funk.workAll; render(); });
+    const q = document.getElementById("work-search");
+    if (q) q.addEventListener("input", () => app.querySelectorAll("[data-work-fav]").forEach((b) => { b.hidden = !workKey(b.dataset.workFav).includes(workKey(q.value)); }));
+    app.querySelectorAll("[data-work-fav]").forEach((b) => b.addEventListener("click", () => {
+      const n = b.dataset.workFav, y = window.scrollY, f = workFavs();
+      // Namn som försvunnit ur schemat rensas när man väljer om.
+      writeLS(WORK_FAV, (isWorkFav(n) ? f.filter((x) => workKey(x) !== workKey(n)) : f.concat(n).slice(-6)).filter((x) => workNames().some((m) => workKey(m) === workKey(x))));
+      if (!f.length) { funk.workPick = false; render(); window.scrollTo(0, 0); } // första valet: direkt till passen
+      else { funk.workPick = true; render(); window.scrollTo(0, y); }
+      workFollow();
+    }));
+  }
+
   function viewFunk(arg) {
     if (!window.crypto || !crypto.subtle) {
       app.innerHTML = `<div class="card empty">Funktionärsdelen kräver en säker anslutning (https).</div>`;
@@ -1545,7 +1664,7 @@
       app.innerHTML = `<div class="stack funk-login">
         <h2 class="section-title">Funktionär</h2>
         <form class="card" id="funk-form" style="padding:18px">
-          <p style="margin:0 0 14px">Logga in för att se funktionärsinformation: lunchsittningar, omklädningsrum, bemanning och kontakter.</p>
+          <p style="margin:0 0 14px">Logga in för att se funktionärsinformation: arbetsschema, lunchsittningar, omklädningsrum och kontakter.</p>
           <label class="fl">E-post<input class="select" type="email" name="email" autocomplete="username" required></label>
           <label class="fl">Lösenord<input class="select" type="password" name="password" autocomplete="current-password" required></label>
           <label class="fl-check"><input type="checkbox" name="remember" checked> Håll mig inloggad på den här enheten</label>
@@ -1569,6 +1688,7 @@
     const D = funk.data;
     // Hämtas när sidan öppnas och på nytt om det var mer än en minut sedan, så att ändringar i listan syns.
     if (PUSH && pushKey() && Date.now() - (funk.phonesAt || 0) > 60000) { funk.phonesAt = Date.now(); loadPhones(); }
+    if (PUSH && pushKey() && Date.now() - (funk.workAt || 0) > 60000) loadWork();
     const num = (n) => (n == null || n === "" ? null : +n);
     const clubs = clubList();
     const clubOf = (id) => team(id).club;
@@ -1619,6 +1739,7 @@
 
     // Varje sak har en egen undersida (#funk/<id>) som nås från knappmenyn på #funk.
     const pages = {
+      arbete: () => funkWorkSection(),
       meddelanden: () => funkMessagesSection(),
       tid: () => funkDelaySection(),
       lunch: () => `<section class="card info-card"><h3>${ICON.food} Lunchsittningar</h3>
@@ -1678,6 +1799,7 @@
         ["meddelanden", "📣", "Meddelanden", locked ? "🔒 Kräver lösenord" : messages.length ? `${messages.length} ${messages.length === 1 ? "publicerat" : "publicerade"} nu` : "Skriv till alla i appen"],
         ["tid", "⏱", "Tidsjustering", delay.min ? `Nu: ${delayText(delay.min)}` : locked ? "🔒 Kräver lösenord" : "Nu: enligt schema"]]],
       ["Under dagen", [
+        ["arbete", "📋", "Arbetsschema", workTile()],
         ["lunch", ICON.food, "Lunch", `${lunches.length} sittningar`],
         ["rum", ICON.door, "Omklädnings&shy;rum", "Vem är i vilket rum"],
         ["halltider", ICON.cal, "Hålltider", "Dagens tider"],
@@ -1694,11 +1816,11 @@
     </div>` : `<div class="stack funk">
       <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
       ${menu.map(([title, items]) => `<nav class="funk-menu" aria-label="${title}"><h3>${title}</h3><div class="funk-tiles">${items.filter(([id]) => pages[id]).map(([id, ico, name, sub]) =>
-        `<a class="card funk-tile" href="#funk/${id}"><i aria-hidden="true">${ico}</i><b>${name}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</a>`).join("")}</div></nav>`).join("")}
+        `<a class="card funk-tile${id === "arbete" ? " wide" : ""}" href="#funk/${id}"><i aria-hidden="true">${ico}</i><b>${name}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</a>`).join("")}</div></nav>`).join("")}
       ${D.updated ? `<p class="muted" style="font-size:12.5px;text-align:center;margin:0">Uppdaterad ${esc(D.updated)}</p>` : ""}
     </div>`;
     const out = document.getElementById("funk-out");
-    if (out) out.addEventListener("click", () => { funkLogout(); funk.tried = true; render(); });
+    if (out) out.addEventListener("click", () => { workForget(); funkLogout(); funk.tried = true; render(); });
     app.querySelectorAll("[data-phone-club]").forEach((b) => b.addEventListener("click", async () => {
       const v = prompt(`Mobilnummer till ${b.dataset.phoneName || b.dataset.phoneClub} (lämna tomt för att ta bort):`, b.dataset.phoneCur || "");
       if (v === null) return;
@@ -1707,6 +1829,7 @@
     }));
     bindFunkMessages();
     bindLunchNotify();
+    bindWork();
   }
 
   // ---------- QR-kod och affisch ----------
@@ -2205,6 +2328,7 @@
   loadMessages();
   setTimeout(trackUsage, 1500);
   setInterval(loadMessages, 60000);
+  setInterval(() => { if (funk.data && onWork() && !document.hidden) loadWork(); }, 60000);
   // Live: schemat uppdateras var 15:e sekund (utan att sidan hoppar), övriga vyer varje minut.
   let lastMin = -1;
   setInterval(() => {
@@ -2214,7 +2338,7 @@
     if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && !onFunk()) { lastMin = st.min; render(); }
   }, 15000);
   // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); trackUsage(); applyLive(); if (!document.getElementById("timeline") && !onFunk()) render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); if (funk.data && onWork()) loadWork(); trackUsage(); applyLive(); if (!document.getElementById("timeline") && !onFunk()) render(); } });
 
   // ---------- guiden: lägg till på hemskärmen + slå på notiser ----------
   // En animerad film ritad i sidan (ingen videofil – liten, skarp och fungerar offline). Stegen väljs efter telefon,
@@ -2479,7 +2603,7 @@
     let reloaded = false;
     // Notis mottagen medan appen är öppen: hämta meddelanden nu och igen när GitHub Pages hunnit publicera.
     navigator.serviceWorker.addEventListener("message", (ev) => {
-      if (ev.data && ev.data.type === "refresh") [0, 45000, 100000].forEach((t) => setTimeout(loadMessages, t));
+      if (ev.data && ev.data.type === "refresh") { [0, 45000, 100000].forEach((t) => setTimeout(loadMessages, t)); if (funk.data && onWork()) loadWork(); }
     });
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (hadController && !reloaded) { reloaded = true; location.reload(); }

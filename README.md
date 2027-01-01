@@ -53,3 +53,8 @@ sparas krypterad i `funk-token.enc.json` – den kan bara låsas upp med funktio
 
 `tools/funk.mjs encrypt` återanvänder den befintliga datanyckeln, så nyckeln fortsätter fungera
 när funktionärsdatan uppdateras.
+
+## Arbetsschemat för föräldrarna
+Excel-filen i SharePoint/Teams är källan (`WORK_FILE` i `tools/push-worker.js`). Notistjänsten läser den, appen visar den under
+*Arbetsschema* (`#funk/arbete`) för inloggade, och den som valt sitt namn får en notis när de egna passen ändras.
+Filen ska ha en rubrikrad med namn och tid (t.ex. *Dag, Start, Slut, Uppgift, Plats, Namn*). Schemat och namnen får aldrig läggas i repot.
