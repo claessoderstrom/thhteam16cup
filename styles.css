@@ -953,3 +953,56 @@ body:has(.jump-now:not([hidden])) .ask-fab { bottom: calc(var(--nav-h) + env(saf
 .sms-note { margin: 10px 0 0; font-size: 12.5px; }
 .sms-go.finished { background: #1a7f37; }
 @media (prefers-color-scheme: dark) { .sms-list i { color: #6fd08c; } }
+
+/* ---------- lagets sida i schemat ---------- */
+.side-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: #dbe4ee; color: #23314d; border: 1px solid #b9c7d6; }
+.side-chip.ent { background: #17171c; color: #fff; border-color: #17171c; }
+.team-row .name .side-chip { margin-left: 7px; }
+.side-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 14px; font-size: 13.5px; color: var(--muted); }
+@media (prefers-color-scheme: dark) { .side-chip.ent { background: #3a3a44; border-color: #6a6a75; } }
+
+/* ---------- matchkarta (#match, öppnas från matchnotisen) ---------- */
+.plan-link { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+.plan-link .no-print { display: inline-flex; align-items: center; gap: 3px; }
+.plan-link svg, .side-link svg { width: 15px; height: 15px; flex: none; }
+.side-link { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--muted); text-decoration: none; }
+.side-link b { margin-left: auto; white-space: nowrap; color: var(--ink); }
+.mm-page .section-title .plan { font-size: .8em; }
+.mm-when { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; }
+.mm.public[data-plan="1"] .entrance { opacity: 0; } /* hamnar halvt utanför bilden, skylten visar vägen i stället */
+.mm.play.public[data-plan="1"] .entrance { animation: mm-out .6s ease-in 1.7s both; }
+@keyframes mm-out { from { opacity: 1; } }
+.mm.rink-map > svg { max-width: 560px; border-radius: 10px; overflow: hidden; }
+.mm .plan-label:not(.mm-plan), .mm .rest-label { display: none; }
+.mm-cam { transform: var(--to); transform-origin: 0 0; }
+.mm-dim { fill: #23314d; opacity: .38; }
+.mm-pulse { opacity: .16; }
+.mm-pulse.p1 { fill: var(--p1); }
+.mm-pulse.p2 { fill: var(--p2); }
+.mm-mid { stroke: #23314d; stroke-width: 8; stroke-dasharray: 34 26; fill: none; opacity: .55; }
+.mm-goal path { fill: #d6ecf7; stroke: #c8102e; stroke-width: 16; stroke-linejoin: round; }
+.mm-team circle { fill: #fff; stroke: #23314d; stroke-width: 10; }
+.mm-team rect { fill: #23314d; stroke: #fff; stroke-width: 8; }
+.mm-team text { fill: #fff; font: 800 66px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.mm-team text.abbr { fill: #23314d; }
+.mm-team.mine circle { stroke: var(--gold-light); stroke-width: 20; }
+.mm-team.mine rect { fill: #c8102e; }
+.mm-sign rect { fill: #17171c; }
+.mm-sign text { fill: #fff; font: 800 62px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.mm-teams { display: grid; gap: 14px; padding: 14px; margin-top: 12px; }
+.mm-row + .mm-row { border-top: 1px solid var(--line); padding-top: 14px; }
+.mm-side { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 700; font-size: 14.5px; }
+.mm-side svg { width: 20px; height: 20px; flex: none; }
+.mm.play .mm-cam { animation: mm-zoom 1.3s cubic-bezier(.6, 0, .2, 1) 1.5s both; }
+.mm.play .mm-pulse { animation: mm-pulse .5s ease-in-out 3 alternate; }
+.mm.play .mm-plan { transform-box: fill-box; transform-origin: center; animation: mm-pop .5s ease-in-out .2s 2 alternate; }
+.mm.play .mm-goal, .mm.play .mm-mid, .mm.play .mm-sign { animation: mm-in .4s ease-out 2.7s both; }
+.mm.play .mm-team { animation: mm-skate .9s cubic-bezier(.2, .8, .3, 1) 2.9s both; }
+.mm.play .mm-team.mine circle { animation: mm-ring .6s ease-in-out 3.9s 6 alternate; }
+@keyframes mm-zoom { from { transform: var(--from); } }
+@keyframes mm-pulse { to { opacity: .6; } }
+@keyframes mm-pop { to { transform: scale(1.25); } }
+@keyframes mm-in { from { opacity: 0; } }
+@keyframes mm-skate { from { opacity: 0; transform: translateY(var(--dy)); } }
+@keyframes mm-ring { to { stroke: #c8102e; stroke-width: 34; } }
+@media (prefers-reduced-motion: reduce) { .mm.play * { animation: none !important; } }

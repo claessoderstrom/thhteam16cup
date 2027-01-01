@@ -214,17 +214,19 @@
     <a class="btn map-btn" href="${esc(v.appleMaps)}" target="_blank" rel="noopener">${AMAPS_LOGO}Apple Maps</a>`;
 
   // ---------- components ----------
-  function teamRow(id, jersey) {
+  // Sidan på planen, kort: entrésidan (mot entré & försäljning) eller båssidan (mot spelarbåsen).
+  const sideChip = (ent) => `<span class="side-chip${ent ? " ent" : ""}">${ent ? "Entrésidan" : "Båssidan"}</span>`;
+  function teamRow(id, jersey, side = "") {
     const t = team(id);
     const mine = isFav(id) ? " mine" : "";
-    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}<small>${esc(t.team)}</small></span>${jersey ? `<span class="jersey-col">${jerseyChip(jersey)}${jersey.change ? `<span class="swap-badge">Byte!</span>` : ""}</span>` : ""}</a>`;
+    return `<a class="team-row${mine}" href="#lag/${id}">${avatar(id)}<span class="name">${esc(t.club)}<small>${esc(t.team)}${side}</small></span>${jersey ? `<span class="jersey-col">${jerseyChip(jersey)}${jersey.change ? `<span class="swap-badge">Byte!</span>` : ""}</span>` : ""}</a>`;
   }
 
   function gameCard(g) {
     const mine = isFav(g.home) || isFav(g.away) ? " mine" : "";
     return `<div class="game${mine}">
-      <div class="game-top"><span class="plan p${g.plan}">Plan ${g.plan}</span><span class="tag ${g.group}">${esc(C.groups[g.group].short)}</span></div>
-      <div class="vs">${teamRow(g.home, jerseyFor(g.round.no, g.home))}${teamRow(g.away, jerseyFor(g.round.no, g.away))}</div>
+      <div class="game-top"><a class="plan-link" href="#match/${g.round.no}-${g.plan}" aria-label="Plan ${g.plan}, visa på kartan"><span class="plan p${g.plan}">Plan ${g.plan}</span><span class="no-print">${ICON.pin}Karta</span></a><span class="tag ${g.group}">${esc(C.groups[g.group].short)}</span></div>
+      <div class="vs">${[g.home, g.away].map((id) => teamRow(id, jerseyFor(g.round.no, id), sideChip(entranceTeam(g) === id))).join("")}</div>
     </div>`;
   }
 
@@ -265,6 +267,81 @@
     const toggle = `<div class="rink-toggle no-print" role="group" aria-label="Välj vy">
       <button data-rink="publik" aria-pressed="${v === "publik"}">👀 Publikvy</button><button data-rink="ledare" aria-pressed="${v === "ledare"}">🏒 Ledarvy</button></div>`;
     return (v === "publik" ? rinkMapPublic() : rinkMapLeader()).replace(/(<figure class="rink-map card[^"]*">)/, `$1${toggle}`);
+  }
+  // ---------- matchkarta (#match/omgång-plan, öppnas från matchnotisen) ----------
+  // Samma karta som i schemat: hela hallen visas först, sedan zoomar den in på planen och lagen åker ut till sina sidor.
+  // Allt är CSS-animationer vars slutläge är grundläget, så utan animation (minskad rörelse, omritning) syns det färdiga.
+  const entranceTeam = (g) => C.entranceTeam(g.home, g.away);
+  const sideText = (g, id) => (entranceTeam(g) === id ? "sidan mot entré & försäljning" : "sidan mot båsen");
+  const cap = (s) => esc(s.charAt(0).toUpperCase() + s.slice(1));
+  function matchMap(g, still) {
+    const v = rinkView(), pub = v === "publik";
+    const t = document.createElement("div");
+    t.innerHTML = pub ? rinkMapPublic() : rinkMapLeader();
+    const inner = t.querySelector("svg").innerHTML;
+    const T = pub ? 160 : 200, B = T + 1020, left = (g.plan === 2) === pub, cx = left ? 453 : 1747;
+    const ent = entranceTeam(g), other = ent === g.home ? g.away : g.home;
+    // Utsnittet (1420 × 1560) som visas till slut, och hur hela hallen ryms i samma ruta från början.
+    const x0 = pub ? (left ? -140 : 920) : (left ? -200 : 880), y0 = pub ? -20 : -100;
+    const full = pub ? { x: -20, y: -150, w: 2300, h: 1700 } : { x: -200, y: 0, w: 2440, h: 1490 };
+    const s = 1420 / full.w, from = `translate(${(-full.x * s).toFixed(1)}px, ${((1560 - full.h * s) / 2 - full.y * s).toFixed(1)}px) scale(${s.toFixed(4)})`;
+    const side = (id, bottom) => {
+      const name = teamName(id), fs = Math.min(66, 640 / (name.length * 0.58)), w = Math.max(300, name.length * fs * 0.58 + 70);
+      const y = bottom ? B - 285 : T + 245, logo = (C.clubLogos || {})[team(id).club], goal = bottom ? B - 13 : T + 13, d = bottom ? -1 : 1;
+      return `<g class="mm-goal"><path d="M${cx - 75} ${goal} v${d * 62} h150 v${d * -62}"/></g>
+        <g class="mm-team${isFav(id) ? " mine" : ""}" style="--dy:${T + 510 - y}px">
+          <circle cx="${cx}" cy="${y}" r="106"/>
+          ${logo ? `<image href="${esc(logo)}" x="${cx - 74}" y="${y - 74}" width="148" height="148"/>` : `<text x="${cx}" y="${y + 22}" class="abbr">${esc(initials(team(id).club))}</text>`}
+          <rect x="${cx - w / 2}" y="${y + 88}" width="${w}" height="92" rx="46"/>
+          <text x="${cx}" y="${y + 136}" style="font-size:${fs.toFixed(1)}px">${esc(name)}</text>
+        </g>`;
+    };
+    // Entrérutan hamnar utanför utsnittet på plan 1 – då visar en skylt åt vilket håll den ligger.
+    const sign = g.plan === 1 ? `<g class="mm-sign"><rect x="${cx - 400}" y="${pub ? 1410 : -92}" width="800" height="106" rx="53"/><text x="${cx}" y="${pub ? 1464 : -38}">${pub ? "← Entré &amp; försäljning" : "Entré &amp; försäljning →"}</text></g>` : "";
+    const entBottom = pub, topId = entBottom ? other : ent, botId = entBottom ? ent : other;
+    const hx = left ? 100 : 1394;
+    return `<figure class="rink-map card mm${still ? "" : " play"}${pub ? " public" : ""}" data-plan="${g.plan}">
+      <div class="rink-toggle no-print" role="group" aria-label="Välj vy">
+        <button data-rink="publik" aria-pressed="${pub}">👀 Publikvy</button><button data-rink="ledare" aria-pressed="${!pub}">🏒 Ledarvy</button></div>
+      <svg viewBox="0 0 1420 1560" role="img" aria-label="Karta: Plan ${g.plan}. ${esc(teamName(ent))} har sidan mot entré och försäljning, ${esc(teamName(other))} har sidan mot båsen.">
+        <g class="mm-cam" style="--from:${from};--to:translate(${-x0}px, ${-y0}px)">${inner}
+          <g clip-path="url(#rinkclip${pub ? "2" : ""})"><rect x="${left ? 790 : 100}" y="${T}" width="1310" height="1020" class="mm-dim"/>
+            <rect x="${hx}" y="${T}" width="706" height="1020" class="mm-pulse p${g.plan}"/>
+            <path d="M${hx} ${T + 510} H${hx + 706}" class="mm-mid"/></g>
+          ${side(topId, false)}${side(botId, true)}
+          <g class="plan-label p${g.plan} mm-plan"><rect x="${cx - 180}" y="${T + 435}" width="360" height="150" rx="75"/><text x="${cx}" y="${T + 540}">PLAN ${g.plan}</text></g>
+          ${sign}
+        </g>
+      </svg></figure>`;
+  }
+  let matchShown = { key: "", html: "" };
+  function viewMatch(arg) {
+    const [no, plan] = String(arg || "").split("-").map(Number);
+    const games = allGames.filter((g) => g.round.no === no && (!plan || g.plan === plan));
+    if (!games.length) return viewSchedule();
+    const mineFirst = plan ? games : games.filter((g) => isFav(g.home) || isFav(g.away));
+    const list = mineFirst.length ? mineFirst : games;
+    const key = `${arg}|${rinkView()}`, r = list[0].round;
+    const page = (still) => `<div class="stack mm-page">
+      <a href="#schema" class="btn ghost no-print" style="padding:8px 14px">${ICON.back} Spelschema</a>
+      ${list.map((g) => {
+        const ent = entranceTeam(g), row = (id) => `<div class="mm-row">${teamRow(id, jerseyFor(no, id))}<div class="mm-side${ent === id ? " ent" : ""}">${ent === id ? ICON.door : ICON.shield}${cap(sideText(g, id))}</div></div>`;
+        const ids = isFav(g.away) && !isFav(g.home) ? [g.away, g.home] : [g.home, g.away];
+        return `<section class="mm-game"><h2 class="section-title"><span class="mm-when"><span class="plan p${g.plan}">Plan ${g.plan}</span> kl ${r.start} ${origTime(r)}</span><small>Omgång ${no}</small></h2>
+          ${matchMap(g, still)}
+          <div class="card mm-teams">${ids.map(row).join("")}</div></section>`;
+      }).join("")}
+      <p class="no-print" style="text-align:center;margin:0"><button class="btn ghost" id="mm-replay">Spela upp igen</button></p></div>`;
+    // Sidan ritas om varje minut på cupdagen – animationen ska då inte börja om.
+    const same = matchShown.key === key && app.querySelector(".mm-page"), html = page(true);
+    if (same && matchShown.html === html) return;
+    matchShown = { key, html };
+    app.innerHTML = same ? html : page(false);
+    app.querySelectorAll("[data-rink]").forEach((b) => b.addEventListener("click", () => {
+      try { localStorage.setItem(RINK_KEY, b.dataset.rink); } catch (e) {}
+      viewMatch(arg);
+    }));
+    document.getElementById("mm-replay").addEventListener("click", () => { matchShown.key = ""; viewMatch(arg); });
   }
   function bindRink() {
     app.querySelectorAll("[data-rink]").forEach((b) => b.addEventListener("click", () => {
@@ -723,6 +800,7 @@
         `<button class="chip" data-filter="${k}" aria-pressed="${f === k}">${C.groups[k] ? `<span class="dot ${k}"></span>` : ""}${esc(l)}</button>`).join("")}</div>
       ${delay.min ? `<div class="delay-note">⏱ Schemat ligger <b>${delayText(delay.min)}</b> – tiderna nedan är justerade (överstruken = ursprunglig tid).</div>` : ""}
       <p class="muted" style="margin:0 0 14px;font-size:14px">${C.rules.join(" · ")}</p>
+      <p class="side-legend">${sideChip(true)} mot entré &amp; försäljning ${sideChip(false)} mot spelarbåsen</p>
       ${C.jerseys ? `<a class="card jersey-link no-print" href="#trojor">${shirtSvg("Röd")}${shirtSvg("Vit")}<span><b>Tröjfärger</b><small>Tröjan står vid varje lag i schemat. ${jerseyChanges().length} lag byter tröja under dagen – se tröjplanen</small></span><span class="go">›</span></a>` : ""}
       <div class="timeline" id="timeline">${html || `<div class="card empty">Inga matcher matchar filtret.</div>`}</div>
       <button class="jump-now no-print" id="jump-now" hidden>${ICON.target} Till aktuell omgång</button>
@@ -853,7 +931,8 @@
       `<div class="card match${g === nextG ? " next" : ""}"><div class="when">${origTime(g.round)}<b>${g.round.start}</b><small>${g.round.end}</small></div>
         <div style="flex:1;min-width:0"><div class="meta">Omgång ${g.round.no} · <span class="plan p${g.plan}">Plan ${g.plan}</span>${j ? ` · ${jerseyChip(j)}` : ""}${g === nextG ? ' · <span class="live">Nästa</span>' : ""}</div>
         ${j && j.change ? `<div class="jersey-change">${shirtSvg(j.color)}<span>Byt till <b>${esc(j.color.toLowerCase())} tröja</b> inför den här matchen!</span></div>` : ""}
-        <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="muted" style="font-size:13px">mot</span>${teamRow(opp, jerseyFor(g.round.no, opp))}</div></div></div>` };
+        <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="muted" style="font-size:13px">mot</span>${teamRow(opp, jerseyFor(g.round.no, opp))}</div>
+        <a class="side-link" href="#match/${g.round.no}-${g.plan}">${ICON.pin}<span>${cap(sideText(g, id))}</span><b class="no-print">Karta ›</b></a></div></div>` };
     });
     if (lunch) items.push({ at: toMin(lunch.start) + 0.5, html:
       `<div class="event lunch">${ICON.food}<div><b>Lunch ${lunch.start}</b><div class="lunch-list">I föreningslokalen · ca 25 min · ${lunch.next ? `nästa match ${lunch.next}` : "klara för dagen efter lunchen"}</div></div></div>` });
@@ -1832,7 +1911,7 @@
   const nowMin = () => { const st = dayStatus(); return st.phase === "live" || st.phase === "morning" ? st.min : st.phase === "after" ? 99999 : -1; };
   const vsLine = (g, id) => {
     const opp = g.home === id ? g.away : g.home, j = jerseyFor(g.round.no, id);
-    return `<b>kl ${g.round.start}</b> på <span class="plan p${g.plan}">Plan ${g.plan}</span> mot <a href="#lag/${opp}">${esc(teamName(opp))}</a>${j ? ` · ${jerseyChip(j)}` : ""}${j && j.change ? ` <b class="q-warn">Byt till ${esc(j.color.toLowerCase())} tröja!</b>` : ""}`;
+    return `<b>kl ${g.round.start}</b> på <span class="plan p${g.plan}">Plan ${g.plan}</span> mot <a href="#lag/${opp}">${esc(teamName(opp))}</a>, <a href="#match/${g.round.no}-${g.plan}">${sideText(g, id)}</a>${j ? ` · ${jerseyChip(j)}` : ""}${j && j.change ? ` <b class="q-warn">Byt till ${esc(j.color.toLowerCase())} tröja!</b>` : ""}`;
   };
   const delayNote = () => (delay.min ? `<p class="q-note">⏱ Schemat ligger ${delayText(delay.min)} – tiderna ovan är uppdaterade.</p>` : "");
   const teamLink = (id) => `<a href="#lag/${id}">${esc(teamName(id))}</a>`;
@@ -2061,10 +2140,11 @@
   function render() {
     const hash = location.hash.replace(/^#/, "") || "hem";
     const [view, arg] = hash.split("/");
-    const navView = view === "lag" ? "klubbar" : view;
+    const navView = view === "lag" ? "klubbar" : view === "match" ? "schema" : view;
     document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.view === navView));
     if (view === "schema") viewSchedule();
     else if (view === "lag" && arg) viewTeam(arg);
+    else if (view === "match") viewMatch(arg);
     else if (view === "klubbar" || view === "lag") viewClubs();
     else if (view === "grupper") viewGroups();
     else if (view === "info") viewInfo();

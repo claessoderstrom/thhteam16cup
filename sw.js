@@ -1,5 +1,5 @@
 // Offline support: network first, fall back to cache (bra när täckningen i ishallen är dålig).
-const CACHE = "thhcup-v121";
+const CACHE = "thhcup-v122";
 const FILES = ["./", "index.html", "styles.css", "data.js", "app.js", "manifest.webmanifest", "funk.enc.json",
   "assets/logo.png", "assets/apple-maps.png", "assets/google-maps.png", "assets/vendor/qrcode.js", "assets/icon-192.png", "assets/tab-round-32.png", "assets/tab-round-96.png", "assets/icon-512.png", "assets/icon-maskable-512.png",
   "assets/clubs/vasby.svg", "assets/clubs/dif.svg", "assets/clubs/haninge.svg", "assets/clubs/vallentuna.svg",
@@ -32,7 +32,7 @@ self.addEventListener("push", (e) => {
   e.waitUntil(Promise.all([
     self.registration.showNotification(title, {
       body: d.body || "", icon: d.icon || "assets/icon-192.png", tag: d.tag || undefined, renotify: !!(d.tag && d.renotify),
-      data: { url: d.url || "./" }, lang: "sv",
+      data: { url: d.url || "./" }, lang: "sv", ...(d.image ? { image: d.image } : {}), // kartbild: visas på Android, inte på iPhone
     }),
     // Öppna fönster: hämta nya meddelanden/tider direkt (och igen lite senare när sidan hunnit publiceras).
     self.clients.matchAll({ type: "window" }).then((cs) => cs.forEach((c) => c.postMessage({ type: "refresh" }))),
