@@ -454,7 +454,7 @@ export const workKey = (s) => String(s).normalize("NFC").trim().toLowerCase().re
 // Listans rader -> passen. columns = [{ name, displayName }], items = Graphs listobjekt. Kolumnerna känns igen på visningsnamnet.
 export function parseWork(columns, items) {
   const shifts = [], index = {}, c = { people: [] };
-  for (const x of columns) { const k = Object.keys(WORK_COLS).find((w) => WORK_COLS[w].test(workKey(x.displayName))); if (k === "people") c.people.push(x.name); else if (k && !c[k]) c[k] = x.name; }
+  for (const x of columns.filter((c) => !/^(Link|_)/.test(c.name))) { const k = Object.keys(WORK_COLS).find((w) => WORK_COLS[w].test(workKey(x.displayName))); if (k === "people") c.people.push(x.name); else if (k && !c[k]) c[k] = x.name; }
   if (!c.people.length || !(c.start || c.time)) throw new Error("Listan saknar en kolumn för namn eller tid.");
   for (const { fields: f = {} } of items) {
     const at = (k) => (c[k] && f[c[k]] != null ? f[c[k]] : ""), [start, end] = c.start ? [oneTime(at("start")), oneTime(at("end"))] : timeSpan(at("time"));
