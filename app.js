@@ -1761,6 +1761,53 @@
     }));
   }
 
+  // ---------- laguppställningarna (#funk/lag) ----------
+  // Hämtas från notistjänsten (/squads), som läser uttagningen för cupdagen ur Lagappen. Bara lag och namn skickas hit.
+  // Man följer laget med samma ★ som i resten av appen, inte enskilda barn.
+  const SQUAD_CACHE = "thhcup.squadCache";
+  const squadData = () => { if (funk.squads === undefined) funk.squads = readLS(SQUAD_CACHE); return funk.squads; };
+  const squadIds = () => Object.keys(C.teams).filter((id) => team(id).club === C.homeClub).sort((a, b) => team(a).team.localeCompare(team(b).team, "sv", { numeric: true }));
+  const squadOf = (id) => ((squadData() || {}).teams || {})[team(id).team.replace(/\D/g, "")] || [];
+  const onSquads = () => location.hash === "#funk/lag";
+  function squadForget() { writeLS(SQUAD_CACHE, null); funk.squads = undefined; funk.squadsAt = 0; } // vid utloggning
+  function loadSquads() {
+    if (!PUSH || !pushKey() || funk.squadsLoading) return;
+    funk.squadsLoading = true; funk.squadsAt = Date.now();
+    funkPushApi("/squads").then((r) => {
+      if (!funk.data) return; // utloggad under tiden
+      funk.squadsOffline = false;
+      const old = squadData();
+      if (old && old.time && r.time && r.time < old.time) return; // servern kan visa en äldre version i någon minut
+      funk.squads = r; writeLS(SQUAD_CACHE, r);
+    }).catch(() => { funk.squadsOffline = true; })
+      .then(() => { funk.squadsLoading = false; if (onFunk() && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
+  }
+  function squadTile() {
+    const mine = squadIds().filter(isFav);
+    return mine.length ? `Du följer ${listJoin(mine.map((id) => team(id).team))}` : "Se vilket lag ditt barn spelar i";
+  }
+  function funkSquadSection() {
+    const q = squadData(), ids = squadIds(), total = q ? ids.reduce((n, id) => n + squadOf(id).length, 0) : 0, head = `<h3>🏒 Laguppställning</h3>`;
+    if (!q) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${funk.squadsOffline || !PUSH || !pushKey() ? "Laguppställningen kunde inte hämtas just nu. Försök igen om en stund." : "Hämtar laguppställningen…"}</p></section>`;
+    if (!total) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${q.error ? "Laguppställningen kunde inte läsas just nu. Försök igen om en stund." : "Uttagningen är inte klar än. Den visas här så fort den är gjord i Lagappen."}</p></section>`;
+    const stale = funk.squadsOffline || q.error ? `<div class="funk-warn">${ICON.target}<span>Lagappen kunde inte nås just nu, så den senast hämtade laguppställningen visas.</span></div>` : "";
+    const upd = new Date(q.time), row = (n) => `<li>${esc(n)}</li>`;
+    return `${stale}<section class="card info-card">${head}
+        <p style="margin:0">Här ser du vilket lag ditt barn spelar i. Tryck på ★ för att följa laget, så får du matchnotiser för det.</p></section>
+      <div class="squad-grid">${ids.map((id) => { const l = squadOf(id), gs = gamesFor(id); return `<section class="card info-card squad">
+        <div class="squad-head"><a href="#lag/${id}">${avatar(id)}<span><b>THH ${esc(team(id).team)}</b><small>${esc(C.groups[team(id).group].name)} · ${gs.length} matcher · första ${gs[0].round.start}</small></span></a>
+          <button type="button" class="star${isFav(id) ? " on" : ""}" data-fav="${id}" aria-pressed="${isFav(id)}" aria-label="Följ THH ${esc(team(id).team)}">${ICON.star}</button></div>
+        ${l.length ? `<ul class="squad-names">${l.map(row).join("")}</ul>` : `<p class="muted" style="margin:10px 0 0">Ingen uttagen än.</p>`}</section>`; }).join("")}</div>
+      ${(q.unplaced || []).length ? `<section class="card info-card squad"><h3>Lag inte bestämt än</h3><ul class="squad-names">${q.unplaced.map(row).join("")}</ul></section>` : ""}
+      ${ids.some(isFav) ? pushCard() : ""}
+      <p class="muted" style="margin:14px 0 0;font-size:13px">Hämtas från Lagappen${isNaN(upd) || !q.time ? "" : ` och ändrades senast ${upd.getDate()}/${upd.getMonth() + 1} kl ${clock(q.time)}`}. Syns bara för funktionärer.</p>`;
+  }
+  function bindSquads() {
+    if (!onSquads()) return;
+    bindPush();
+    app.querySelectorAll("[data-fav]").forEach((b) => b.addEventListener("click", () => { const y = window.scrollY; toggleFav(b.dataset.fav); render(); window.scrollTo(0, y); }));
+  }
+
   function viewFunk(arg) {
     if (!window.crypto || !crypto.subtle) {
       app.innerHTML = `<div class="card empty">Funktionärsdelen kräver en säker anslutning (https).</div>`;
@@ -1796,6 +1843,7 @@
     // Hämtas när sidan öppnas och på nytt om det var mer än en minut sedan, så att ändringar i listan syns.
     if (PUSH && pushKey() && Date.now() - (funk.phonesAt || 0) > 60000) { funk.phonesAt = Date.now(); loadPhones(); }
     if (PUSH && pushKey() && Date.now() - (funk.workAt || 0) > 60000) loadWork();
+    if (PUSH && pushKey() && Date.now() - (funk.squadsAt || 0) > 60000) loadSquads();
     const num = (n) => (n == null || n === "" ? null : +n);
     const clubs = clubList();
     const clubOf = (id) => team(id).club;
@@ -1847,6 +1895,7 @@
     // Varje sak har en egen undersida (#funk/<id>) som nås från knappmenyn på #funk.
     const pages = {
       arbete: () => funkWorkSection(),
+      lag: () => funkSquadSection(),
       meddelanden: () => funkMessagesSection(),
       tid: () => funkDelaySection(),
       lunch: () => `<section class="card info-card"><h3>${ICON.food} Lunchsittningar</h3>
@@ -1923,6 +1972,7 @@
         ["meddelanden", "📣", "Meddelanden", locked ? "🔒 Kräver lösenord" : messages.length ? `${messages.length} ${messages.length === 1 ? "publicerat" : "publicerade"} nu` : "Skriv till alla i appen"],
         ["tid", "⏱", "Tidsjustering", delay.min ? `Nu: ${delayText(delay.min)}` : locked ? "🔒 Kräver lösenord" : "Nu: enligt schema"]]],
       ["Under dagen", [
+        ["lag", "🏒", "Laguppställning", squadTile()],
         ["arbete", "📋", "Arbetsschema", workTile()],
         ["lunch", ICON.food, "Lunch", `${lunches.length} sittningar`],
         ["rum", ICON.door, "Omklädnings&shy;rum", "Vem är i vilket rum"],
@@ -1940,11 +1990,11 @@
     </div>` : `<div class="stack funk">
       <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
       ${menu.map(([title, items]) => `<nav class="funk-menu" aria-label="${title}"><h3>${title}</h3><div class="funk-tiles">${items.filter(([id]) => pages[id]).map(([id, ico, name, sub]) =>
-        `<a class="card funk-tile${id === "arbete" ? " wide" : ""}" href="#funk/${id}"><i aria-hidden="true">${ico}</i><b>${name}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</a>`).join("")}</div></nav>`).join("")}
+        `<a class="card funk-tile${/^(lag|arbete)$/.test(id) ? " wide" : ""}" href="#funk/${id}"><i aria-hidden="true">${ico}</i><b>${name}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</a>`).join("")}</div></nav>`).join("")}
       ${D.updated ? `<p class="muted" style="font-size:12.5px;text-align:center;margin:0">Uppdaterad ${esc(D.updated)}</p>` : ""}
     </div>`;
     const out = document.getElementById("funk-out");
-    if (out) out.addEventListener("click", () => { workForget(); funkLogout(); funk.tried = true; render(); });
+    if (out) out.addEventListener("click", () => { workForget(); squadForget(); funkLogout(); funk.tried = true; render(); });
     app.querySelectorAll("[data-phone-club]").forEach((b) => b.addEventListener("click", async () => {
       const v = prompt(`Mobilnummer till ${b.dataset.phoneName || b.dataset.phoneClub} (lämna tomt för att ta bort):`, b.dataset.phoneCur || "");
       if (v === null) return;
@@ -1954,6 +2004,7 @@
     bindFunkMessages();
     bindLunchNotify();
     bindWork();
+    bindSquads();
     bindAdmin();
   }
 
@@ -2453,7 +2504,7 @@
   loadMessages();
   setTimeout(trackUsage, 1500);
   setInterval(loadMessages, 60000);
-  setInterval(() => { if (funk.data && onWork() && !document.hidden) loadWork(); }, 60000);
+  setInterval(() => { if (funk.data && !document.hidden) { if (onWork()) loadWork(); if (onSquads()) loadSquads(); } }, 60000);
   // Live: schemat uppdateras var 15:e sekund (utan att sidan hoppar), övriga vyer varje minut.
   let lastMin = -1;
   setInterval(() => {
@@ -2463,7 +2514,7 @@
     if ((st.phase === "live" || st.phase === "morning") && st.min !== lastMin && !document.querySelector("select:focus, input:focus") && !state.editFavs && !onFunk()) { lastMin = st.min; render(); }
   }, 15000);
   // När man kommer tillbaka till appen (t.ex. låser upp telefonen) – uppdatera direkt.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); if (funk.data && onWork()) loadWork(); trackUsage(); applyLive(); if (!document.getElementById("timeline") && !onFunk()) render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadMessages(); if (funk.data && onWork()) loadWork(); if (funk.data && onSquads()) loadSquads(); trackUsage(); applyLive(); if (!document.getElementById("timeline") && !onFunk()) render(); } });
 
   // ---------- guiden: lägg till på hemskärmen + slå på notiser ----------
   // En animerad film ritad i sidan (ingen videofil – liten, skarp och fungerar offline). Stegen väljs efter telefon,
