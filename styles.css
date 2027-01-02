@@ -600,15 +600,12 @@ h2.section-title::after {
 .work-name .star svg { width: 22px; height: 22px; }
 .squad-grid { display: grid; gap: 14px; }
 @media (min-width: 720px) { .squad-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
-.squad-head { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
+.squad-head { display: flex; align-items: center; gap: 8px; }
+.squad-head a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
 .squad-head b { display: block; font-size: 17px; }
 .squad-head small { font-size: 13px; color: var(--muted); }
-.squad .work-name:last-child { border-bottom: 0; }
-.squad .work-name.on { color: var(--gold); }
-.squad-mine { display: grid; gap: 2px; padding: 11px 12px; border: 1px solid var(--gold); border-radius: 12px; background: var(--soft); color: var(--ink); text-decoration: none; }
-.squad-mine + .squad-mine { margin-top: 8px; }
-.squad-mine span { font-size: 14px; }
-.squad-mine .squad-more { color: var(--muted); }
+.squad ul.squad-names { list-style: none; margin: 10px 0 0; padding: 0; }
+.squad ul.squad-names li { margin: 0; padding: 10px 2px; border-top: 1px solid var(--line); font-weight: 600; overflow-wrap: anywhere; }
 .work-done { position: sticky; bottom: calc(var(--nav-h) + 12px); margin-top: 12px; }
 .funk-back { margin: 0; }
 .funk-back .btn { padding: 9px 16px 9px 10px; background: var(--card); }

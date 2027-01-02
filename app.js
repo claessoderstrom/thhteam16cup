@@ -1659,30 +1659,13 @@
 
   // ---------- laguppställningarna (#funk/lag) ----------
   // Hämtas från notistjänsten (/squads), som läser uttagningen för cupdagen ur Lagappen. Bara lag och namn skickas hit.
-  // Att följa en spelare = att följa spelarens lag med ★, så att matcher och notiser fungerar som vanligt. Flyttas
-  // spelaren i Lagappen flyttas stjärnan med. SQUAD_FAV = [{ name, team, auto }], auto = stjärnan sattes härifrån.
-  const SQUAD_FAV = "thhcup.squadNames", SQUAD_CACHE = "thhcup.squadCache";
+  // Man följer laget med samma ★ som i resten av appen, inte enskilda barn.
+  const SQUAD_CACHE = "thhcup.squadCache";
   const squadData = () => { if (funk.squads === undefined) funk.squads = readLS(SQUAD_CACHE); return funk.squads; };
   const squadIds = () => Object.keys(C.teams).filter((id) => team(id).club === C.homeClub).sort((a, b) => team(a).team.localeCompare(team(b).team, "sv", { numeric: true }));
   const squadOf = (id) => ((squadData() || {}).teams || {})[team(id).team.replace(/\D/g, "")] || [];
-  const squadTeam = (name) => squadIds().find((id) => squadOf(id).some((n) => workKey(n) === workKey(name))) || null;
-  const squadFavs = () => readLS(SQUAD_FAV) || [];
-  const isSquadFav = (n) => squadFavs().some((x) => workKey(x.name) === workKey(n));
   const onSquads = () => location.hash === "#funk/lag";
-  const squadDrop = (x, rest) => { if (x.auto && x.team && isFav(x.team) && !rest.some((r) => r.team === x.team)) toggleFav(x.team); };
-  // Flyttar stjärnan när en följd spelare har bytt lag. Saknas spelaren just nu lämnas allt som det är.
-  function squadApply() {
-    const favs = squadFavs(), moved = favs.map((x) => { const t = squadTeam(x.name); return t && t !== x.team ? { ...x, team: t, auto: !isFav(t) || favs.some((y) => y.auto && y.team === t) } : x; });
-    if (JSON.stringify(moved) === JSON.stringify(favs)) return;
-    writeLS(SQUAD_FAV, moved);
-    moved.forEach((x, i) => { if (x.team !== favs[i].team) { squadDrop(favs[i], moved); if (!isFav(x.team)) toggleFav(x.team); } });
-  }
-  function squadToggle(name) {
-    const favs = squadFavs(), hit = favs.find((x) => workKey(x.name) === workKey(name));
-    if (!hit) { writeLS(SQUAD_FAV, favs.concat({ name, team: null, auto: false })); squadApply(); return; }
-    const rest = favs.filter((x) => x !== hit); writeLS(SQUAD_FAV, rest); squadDrop(hit, rest);
-  }
-  function squadForget() { writeLS(SQUAD_FAV, null); writeLS(SQUAD_CACHE, null); funk.squads = undefined; funk.squadsAt = 0; } // vid utloggning
+  function squadForget() { writeLS(SQUAD_CACHE, null); funk.squads = undefined; funk.squadsAt = 0; } // vid utloggning
   function loadSquads() {
     if (!PUSH || !pushKey() || funk.squadsLoading) return;
     funk.squadsLoading = true; funk.squadsAt = Date.now();
@@ -1691,39 +1674,34 @@
       funk.squadsOffline = false;
       const old = squadData();
       if (old && old.time && r.time && r.time < old.time) return; // servern kan visa en äldre version i någon minut
-      funk.squads = r; writeLS(SQUAD_CACHE, r); squadApply();
+      funk.squads = r; writeLS(SQUAD_CACHE, r);
     }).catch(() => { funk.squadsOffline = true; })
       .then(() => { funk.squadsLoading = false; if (onFunk() && !document.querySelector("input:focus, textarea:focus, select:focus")) { const y = window.scrollY; render(); window.scrollTo(0, y); } });
   }
   function squadTile() {
-    const mine = squadFavs().filter((x) => squadTeam(x.name));
-    return mine.length ? mine.map((x) => `${x.name.split(" ")[0]}: ${team(squadTeam(x.name)).team}`).join(" · ") : "Se vilket lag ditt barn spelar i";
+    const mine = squadIds().filter(isFav);
+    return mine.length ? `Du följer ${listJoin(mine.map((id) => team(id).team))}` : "Se vilket lag ditt barn spelar i";
   }
   function funkSquadSection() {
     const q = squadData(), ids = squadIds(), total = q ? ids.reduce((n, id) => n + squadOf(id).length, 0) : 0, head = `<h3>🏒 Laguppställning</h3>`;
     if (!q) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${funk.squadsOffline || !PUSH || !pushKey() ? "Laguppställningen kunde inte hämtas just nu. Försök igen om en stund." : "Hämtar laguppställningen…"}</p></section>`;
     if (!total) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${q.error ? "Laguppställningen kunde inte läsas just nu. Försök igen om en stund." : "Uttagningen är inte klar än. Den visas här så fort den är gjord i Lagappen."}</p></section>`;
     const stale = funk.squadsOffline || q.error ? `<div class="funk-warn">${ICON.target}<span>Lagappen kunde inte nås just nu, så den senast hämtade laguppställningen visas.</span></div>` : "";
-    const st = dayStatus(), favs = squadFavs(), upd = new Date(q.time);
-    const mine = favs.map((x) => {
-      const id = squadTeam(x.name); if (!id) return `<div class="squad-mine"><b>★ ${esc(x.name)}</b><span class="muted">Finns inte i uttagningen just nu.</span></div>`;
-      const g = st.phase === "after" ? null : gamesFor(id).find((g) => evEnd(g.round) > st.min);
-      return `<a class="squad-mine" href="#lag/${id}"><b>★ ${esc(x.name)} spelar i ${esc(team(id).team)}</b>
-        <span>${g ? `${st.phase === "before" ? "Första matchen" : "Nästa match"} ${g.round.start} på plan ${g.plan} mot ${esc(teamName(g.home === id ? g.away : g.home))}` : "Inga fler matcher"}</span><span class="squad-more">Se lagets matcher och lunch ›</span></a>`; }).join("");
-    const row = (n) => { const on = isSquadFav(n); return `<button type="button" class="work-name${on ? " on" : ""}" data-squad="${esc(n)}" aria-pressed="${on}"><span class="star${on ? " on" : ""}">${ICON.star}</span>${esc(n)}</button>`; };
+    const upd = new Date(q.time), row = (n) => `<li>${esc(n)}</li>`;
     return `${stale}<section class="card info-card">${head}
-        ${mine || `<p style="margin:0">Tryck på ★ vid ditt barns namn för att följa. Då följer du också barnets lag i appen och får matchnotiser för rätt lag.</p>`}</section>
-      ${mine ? pushCard() : ""}
+        <p style="margin:0">Här ser du vilket lag ditt barn spelar i. Tryck på ★ för att följa laget, så får du matchnotiser för det.</p></section>
       <div class="squad-grid">${ids.map((id) => { const l = squadOf(id), gs = gamesFor(id); return `<section class="card info-card squad">
-        <a class="squad-head" href="#lag/${id}">${avatar(id)}<span><b>THH ${esc(team(id).team)}</b><small>${esc(C.groups[team(id).group].name)} · ${gs.length} matcher · första ${gs[0].round.start}</small></span></a>
-        ${l.length ? `<div class="work-names">${l.map(row).join("")}</div>` : `<p class="muted" style="margin:10px 0 0">Ingen uttagen än.</p>`}</section>`; }).join("")}</div>
-      ${(q.unplaced || []).length ? `<section class="card info-card squad"><h3>Lag inte bestämt än</h3><div class="work-names">${q.unplaced.map(row).join("")}</div></section>` : ""}
+        <div class="squad-head"><a href="#lag/${id}">${avatar(id)}<span><b>THH ${esc(team(id).team)}</b><small>${esc(C.groups[team(id).group].name)} · ${gs.length} matcher · första ${gs[0].round.start}</small></span></a>
+          <button type="button" class="star${isFav(id) ? " on" : ""}" data-fav="${id}" aria-pressed="${isFav(id)}" aria-label="Följ THH ${esc(team(id).team)}">${ICON.star}</button></div>
+        ${l.length ? `<ul class="squad-names">${l.map(row).join("")}</ul>` : `<p class="muted" style="margin:10px 0 0">Ingen uttagen än.</p>`}</section>`; }).join("")}</div>
+      ${(q.unplaced || []).length ? `<section class="card info-card squad"><h3>Lag inte bestämt än</h3><ul class="squad-names">${q.unplaced.map(row).join("")}</ul></section>` : ""}
+      ${ids.some(isFav) ? pushCard() : ""}
       <p class="muted" style="margin:14px 0 0;font-size:13px">Hämtas från Lagappen${isNaN(upd) || !q.time ? "" : ` och ändrades senast ${upd.getDate()}/${upd.getMonth() + 1} kl ${clock(q.time)}`}. Syns bara för funktionärer.</p>`;
   }
   function bindSquads() {
     if (!onSquads()) return;
     bindPush();
-    app.querySelectorAll("[data-squad]").forEach((b) => b.addEventListener("click", () => { const y = window.scrollY, h = document.body.scrollHeight; squadToggle(b.dataset.squad); render(); window.scrollTo(0, y + document.body.scrollHeight - h); }));
+    app.querySelectorAll("[data-fav]").forEach((b) => b.addEventListener("click", () => { const y = window.scrollY; toggleFav(b.dataset.fav); render(); window.scrollTo(0, y); }));
   }
 
   function viewFunk(arg) {
