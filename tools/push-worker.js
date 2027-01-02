@@ -18,6 +18,7 @@
 // PBKDF2-härlett värde, och av det sparas bara en hash. GitHub-nyckeln ligger krypterad i KV.
 //   GET  /work                                     – (admin) föräldrarnas arbetsschema, läst ur SharePoint-listan Arbetsschema
 //   POST /work/follow { endpoint, names }          – (admin) vilka namn i arbetsschemat en telefon följer
+//   GET  /squads                                   – (admin) THH:s laguppställningar på cupdagen, lästa ur Lagappens lista Matcher
 //   GET  /lunch?at=ISO-tid                         – (admin) lunchnotisernas läge (provkörning, skickar inget)
 // Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
 // data.js med tools/build-notify.mjs) och messages.json (tidsjusteringen) från appens adress och skickar
@@ -533,6 +534,51 @@ async function runWork(env, now) {
   if (hit) await pushAll(env, await createMsg(env, { title: "📋 Ditt arbetsschema har ändrats", body: "Se dina pass i appen.", url: "./#funk/arbete" }, { work: diff }));
 }
 
+// ---------- Laguppställningarna ur Lagappen ----------
+// Lagappen (thh-hockey/team16-lagappen) sparar uttagningen i SharePoint på samma sajt: listan Matcher har en rad per
+// spelare och match, Lag är t.ex. "Lag 2 · <nivå>" och Svarat Ja/Reserv = med. Här läses den bara, aldrig skrivs.
+// Ut går BARA lagnummer och namn, i bokstavsordning. Nivån klipps bort här och når varken KV eller telefonen, och ur
+// spelarlistan hämtas enbart namnet. Namnen lämnas bara ut med admin-nyckeln och får aldrig läggas i repot.
+const SQUAD_ROWS = "Matcher", SQUAD_PLAYERS = "Team 16 Spelare";
+const ymd = (v) => { const d = new Date(v); return v && !isNaN(d) ? sthlm(d).date : ""; };
+// rows/players = Graphs listobjekt. Matchen hittas på datum; finns flera samma dag väljs cupen. -> { teams: { 1: [namn] }, unplaced: [namn] }
+export function parseSquads(rows, players, date, teamCol = "Lag") {
+  const str = (v) => (v == null ? "" : String(v).trim()), names = {}, seen = {};
+  for (const p of players) names[p.id] = str((p.fields || {}).Title).replace(/\s+/g, " ").slice(0, 80);
+  const day = rows.map((r) => r.fields || {}).filter((f) => ymd(f.Datum) === date), cup = day.filter((f) => /cup/i.test(str(f.Title)));
+  const use = cup.length ? cup : day, title = str((use[0] || {}).Title), out = { teams: {}, unplaced: [] };
+  for (const f of use) {
+    const id = str(f.SpelareLookupId), name = names[id];
+    if (str(f.Title) !== title || !/^(ja|reserv)$/i.test(str(f.Svarat)) || !name || seen[id]) continue;
+    seen[id] = true;
+    const m = str(f[teamCol]).match(/^Lag\s*(\d)(?!\d)/i);
+    if (m) (out.teams[m[1]] = out.teams[m[1]] || []).push(name); else out.unplaced.push(name);
+  }
+  for (const l of [...Object.values(out.teams), out.unplaced]) l.sort((a, b) => a.localeCompare(b, "sv"));
+  return out;
+}
+// Läser uttagningen direkt ur SharePoint. Går det inte lämnas den senast lästa, med felet bredvid.
+async function syncSquads(env) {
+  const old = await env.SUBS.get("squads", "json");
+  if (!mailReady(env)) return old;
+  try {
+    const headers = { Authorization: "Bearer " + await graphToken(env) }, base = (l) => `https://graph.microsoft.com/v1.0/sites/${SP_SITE}:/lists/${encodeURIComponent(l)}`;
+    const get = async (u) => { const r = await fetch(u, { headers, signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error("SharePoint svarade " + r.status); return r.json(); };
+    const all = async (l, fields) => { const out = []; for (let url = `${base(l)}/items?$select=id&$expand=fields($select=${fields})&$top=500`; url && out.length < 5000;) { const j = await get(url); out.push(...(j.value || [])); url = j["@odata.nextLink"]; } return out; };
+    const col = ((await get(base(SQUAD_ROWS) + "/columns?$select=name,displayName")).value || []).find((c) => workKey(c.name) === "lag" || workKey(c.displayName) === "lag");
+    if (!col) throw new Error("Kolumnen Lag saknas i listan Matcher.");
+    const [rows, players] = await Promise.all([all(SQUAD_ROWS, `Title,Datum,Svarat,SpelareLookupId,${col.name}`), all(SQUAD_PLAYERS, "Title")]);
+    const next = parseSquads(rows, players, env.CUP_DATE || CUP_DATE, col.name);
+    if (old && JSON.stringify([old.teams, old.unplaced]) === JSON.stringify([next.teams, next.unplaced])) return old;
+    const squads = { time: new Date().toISOString(), ...next };
+    await env.SUBS.put("squads", JSON.stringify(squads), { expirationTtl: 60 * 60 * 24 * 45 });
+    return squads;
+  } catch (e) {
+    console.log("laguppställning", e && e.message);
+    return { ...(old || { teams: {}, unplaced: [] }), error: String(e && e.message || e).slice(0, 200) };
+  }
+}
+
 export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(runLunch(env, new Date(ev.scheduledTime)).catch((e) => console.log("lunch", e && e.message)));
@@ -619,6 +665,10 @@ export default {
       if (req.method === "GET" && path === "/work") {
         const w = await syncWork(env);
         return json(req, { connected: !!w, time: (w && w.time) || null, shifts: (w && w.shifts) || [], ...(w && w.error ? { error: w.error } : {}) });
+      }
+      if (req.method === "GET" && path === "/squads") {
+        const q = await syncSquads(env);
+        return json(req, { time: (q && q.time) || null, teams: (q && q.teams) || {}, unplaced: (q && q.unplaced) || [], ...(q && q.error ? { error: q.error } : {}) });
       }
       // Vilka namn i arbetsschemat telefonen följer (tom lista = inga). Kräver inloggning, så att ingen annan kan följa en förälder.
       if (req.method === "POST" && path === "/work/follow") {

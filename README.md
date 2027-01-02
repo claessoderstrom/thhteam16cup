@@ -54,6 +54,11 @@ sparas krypterad i `funk-token.enc.json` – den kan bara låsas upp med funktio
 `tools/funk.mjs encrypt` återanvänder den befintliga datanyckeln, så nyckeln fortsätter fungera
 när funktionärsdatan uppdateras.
 
+## Laguppställningarna
+Uttagningen görs i Lagappen, som sparar den i SharePoint-listan *Matcher*. Notistjänsten (`/squads` i `tools/push-worker.js`) hittar
+raderna på cupens datum och skickar bara lagnummer och namn till *Laguppställning* (`#funk/lag`). Nivåer klipps bort på servern.
+Namnen visas bara för inloggade och får aldrig läggas i repot.
+
 ## Arbetsschemat för föräldrarna
 SharePoint-listan *Arbetsschema* är källan (`WORK_LIST` i `tools/push-worker.js`). Notistjänsten läser den, appen visar den under
 *Arbetsschema* (`#funk/arbete`) för inloggade, och den som valt sitt namn får en notis när de egna passen ändras.
