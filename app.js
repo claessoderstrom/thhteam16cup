@@ -580,13 +580,14 @@
   }
   // Anonym användarstatistik (se tools/push-worker.js /hit): ett slumpat id per enhet, högst en signal per dygn
   // – eller när något ändras (öppnad från hemskärmen, andra lag följs). Inga personuppgifter.
+  const newId = () => { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 20); };
+  const osCode = () => { const ua = navigator.userAgent; return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "i" : /Android/.test(ua) ? "a" : "d"; };
   function trackUsage() {
     try {
       if (!PUSH || new URLSearchParams(location.search).has("now") || !/\.github\.io$/.test(location.hostname)) return;
       let id = localStorage.getItem("thhcup.uid");
-      if (!id) { const a = new Uint8Array(12); crypto.getRandomValues(a); id = Array.from(a, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 20); localStorage.setItem("thhcup.uid", id); }
-      const ua = navigator.userAgent;
-      const os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "i" : /Android/.test(ua) ? "a" : "d";
+      if (!id) { id = newId(); localStorage.setItem("thhcup.uid", id); }
+      const os = osCode();
       const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
       const teams = getFavs().slice().sort(), day = new Date().toISOString().slice(0, 10);
       const sig = [day, standalone ? 1 : 0, os, teams.join(",")].join("|");
@@ -1048,7 +1049,7 @@
     try { (remember ? localStorage : sessionStorage).setItem(FUNK_KEY, tb64(raw)); } catch (e) {}
   }
   function funkLogout() {
-    funk.data = null; funk.raw = null; funk.draft = null; funk.token = undefined; funk.msgStatus = ""; funk.phones = undefined; funk.phonesAt = 0; funk.usage = undefined; funk.lock = undefined; setMsgSession("");
+    funk.data = null; funk.raw = null; funk.draft = null; funk.token = undefined; funk.msgStatus = ""; funk.phones = undefined; funk.phonesAt = 0; funk.usage = undefined; funk.lock = undefined; setMsgSession(""); admLock(); funk.adm = undefined;
     try { localStorage.removeItem(FUNK_KEY); sessionStorage.removeItem(FUNK_KEY); } catch (e) {}
   }
   async function funkResume() {
@@ -1238,11 +1239,13 @@
   // Pushnotis till alla som slagit på notiser. Admin-nyckeln ligger i den krypterade funktionärsfilen.
   const pushKey = () => (funk.data && funk.data.push && funk.data.push.key) || "";
   async function funkPushApi(path, body) {
-    const r = await fetch(PUSH.url + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + pushKey() + (msgSession() ? " " + msgSession() : ""), ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const ses = path.startsWith("/adm/") ? admSession() : msgSession();
+    const r = await fetch(PUSH.url + path, { method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + pushKey() + (ses ? " " + ses : ""), ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
-      if (j.locked && funk.lock) { funk.lock = { ...funk.lock, set: true, open: false }; setMsgSession(""); if (!funk.lock.salt) funk.lock = undefined; }
-      throw new Error(path.startsWith("/msg/") && j.error ? j.error : "Notistjänsten svarade " + r.status);
+      if (j.locked && path.startsWith("/adm/")) { admLock(); if (funk.adm) funk.adm.open = false; }
+      else if (j.locked && funk.lock) { funk.lock = { ...funk.lock, set: true, open: false }; setMsgSession(""); if (!funk.lock.salt) funk.lock = undefined; }
+      throw new Error(/^\/(msg|adm)\//.test(path) && j.error ? j.error : "Notistjänsten svarade " + r.status);
     }
     return r.json();
   }
@@ -1354,10 +1357,90 @@
       <p class="usage-os">📱 iPhone/iPad <b>${u.os.i || 0}</b> · 🤖 Android <b>${u.os.a || 0}</b> · 💻 Dator <b>${u.os.d || 0}</b></p>
       ${days.length ? `<h4>Unika enheter per dag</h4><div class="usage-days">${days.map((d) => `<div class="usage-day${d === cupDay ? " cup" : ""}"><span>${dayLbl(d)}</span><i style="width:${Math.max(3, Math.round((100 * u.perDay[d]) / max))}%"></i><b>${u.perDay[d]}</b></div>`).join("")}</div>` : ""}
       ${topTeams.length ? `<h4>Mest följda lag</h4><div class="usage-teams">${topTeams.map(([id, n]) => `<span class="usage-team">${avatar(id)}${esc(teamName(id))} <b>${n}</b></span>`).join("")}</div>` : ""}
-      <p class="muted" style="margin:10px 0 0;font-size:13px">Räknas anonymt per telefon/dator. ”På hemskärmen” räknas när appen öppnats därifrån. Samma person med två enheter räknas två gånger.</p>
-    </section>`;
+      <p class="muted" style="margin:10px 0 0;font-size:13px">Siffrorna räknas anonymt per telefon/dator. ”På hemskärmen” räknas när appen öppnats därifrån. Samma person med två enheter räknas två gånger.</p>
+    </section>
+    <p class="adm-link"><a href="#funk/admin">🔒 Admin</a></p>`;
   }
   document.addEventListener("click", (e) => { if (e.target && e.target.id === "usage-refresh") { e.preventDefault(); loadUsage(); render(); } });
+
+  // ---------- adminvyn (#funk/admin, nås från Användning) ----------
+  // Visar vilka i arbetsschemat som är valda på någon enhet. Uppgifterna lämnas bara ut av notistjänsten mot ett eget
+  // lösenord. De sparas aldrig i telefonen, och vyn låses när appen stängs. funk.adm = { set, salt, iter, open, data }.
+  const ADM_SESSION = "thhcup.admSession";
+  const admSession = () => { try { return sessionStorage.getItem(ADM_SESSION) || ""; } catch (e) { return ""; } };
+  const setAdmSession = (v) => { try { v ? sessionStorage.setItem(ADM_SESSION, v) : sessionStorage.removeItem(ADM_SESSION); } catch (e) {} };
+  function admLock() { setAdmSession(""); if (funk.adm) { funk.adm.open = false; funk.adm.data = undefined; } }
+  const onAdmin = () => location.hash === "#funk/admin";
+  const admRedraw = () => { if (onAdmin()) { const y = window.scrollY; render(); window.scrollTo(0, y); } };
+  async function loadAdmin() {
+    if (funk.admLoading) return;
+    funk.admLoading = true;
+    try {
+      if (!funk.adm) funk.adm = await funkPushApi("/adm/status");
+      if (funk.adm.open) funk.adm.data = await funkPushApi("/adm/work");
+      funk.admError = "";
+    } catch (e) { if (!funk.adm) funk.adm = null; if (!funk.adm || funk.adm.open) funk.admError = "Kunde inte hämta uppgifterna just nu."; }
+    funk.admLoading = false;
+    if (!document.querySelector("input:focus")) admRedraw();
+  }
+  const admPwForm = (code) => `<form id="adm-pw" class="funk-form col">
+      ${code ? `<input class="select" name="code" placeholder="Engångskod" aria-label="Engångskod" autocomplete="one-time-code" autocapitalize="characters" required>` : ""}
+      <input type="text" name="username" value="admin" autocomplete="username" hidden>
+      <input class="select" type="password" name="p1" placeholder="Nytt lösenord (minst 8 tecken)" aria-label="Nytt lösenord" minlength="8" autocomplete="new-password" required style="flex:none">
+      <input class="select" type="password" name="p2" placeholder="Samma lösenord igen" aria-label="Samma lösenord igen" minlength="8" autocomplete="new-password" required style="flex:none">
+      <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Sparar…" : "Spara lösenordet"}</button></form>`;
+  function funkAdminSection() {
+    const a = funk.adm, err = funk.admError ? `<p class="funk-status err">${esc(funk.admError)}</p>` : "";
+    const box = (title, body) => `<section class="card info-card"><h3>${title}</h3>${body}${err}</section>`;
+    if (a === undefined) return box("🔒 Admin", `<p class="muted" style="margin:0">Laddar…</p>`);
+    if (!a) return box("🔒 Admin", `<button class="btn ghost" id="adm-retry">Försök igen</button>`);
+    if (!a.set) return box("🔒 Välj adminlösenord", `<p style="margin:0 0 10px">Lösenordet skyddar adminvyn och är skilt från meddelandelösenordet. Du behöver engångskoden.</p>${admPwForm(true)}`);
+    if (!a.open) return box("🔒 Admin", `<form id="adm-login" class="funk-form"><input type="text" name="username" value="admin" autocomplete="username" hidden><input class="select" type="password" name="password" placeholder="Adminlösenord" aria-label="Adminlösenord" autocomplete="current-password" required>
+        <button class="btn" type="submit" ${funk.busy ? "disabled" : ""}>${funk.busy ? "Låser upp…" : "Lås upp"}</button></form>
+      <details class="funk-admin" style="margin-top:12px"><summary>Glömt lösenordet?</summary><p>Då behövs en ny engångskod.</p>${admPwForm(true)}</details>`);
+    const d = a.data;
+    if (!d) return box("📋 Vilka följer arbetsschemat?", funk.admError ? `<button class="btn ghost" id="adm-refresh">Försök igen</button>` : `<p class="muted" style="margin:0">Hämtar…</p>`);
+    const listed = d.names.filter((n) => n.listed), on = listed.filter((n) => n.devices.length), off = listed.filter((n) => !n.devices.length), old = d.names.filter((n) => !n.listed);
+    const OS = { i: "iPhone/iPad", a: "Android", d: "Dator" }, dm = (x) => `${+x.slice(8)}/${+x.slice(5, 7)}`;
+    const row = (n) => {
+      const last = n.devices.map((x) => x.last).filter(Boolean).sort().pop(), push = n.devices.some((x) => x.push), kinds = [...new Set(n.devices.map((x) => OS[x.os]).filter(Boolean))];
+      return `<div class="adm-row"><div><b>${esc(n.name)}</b><small>${[`${n.devices.length} ${n.devices.length === 1 ? "enhet" : "enheter"}${kinds.length ? ` (${kinds.join(", ")})` : ""}`, last ? `senast inne ${dm(last)}` : ""].filter(Boolean).join(" · ")}</small></div><span class="adm-tag${push ? " on" : ""}">${push ? "🔔 Notiser på" : "Utan notiser"}</span></div>`;
+    };
+    return `<section class="card info-card usage"><h3>📋 Vilka följer arbetsschemat? <small><button type="button" class="linkbtn" id="adm-refresh">${funk.admLoading ? "Hämtar…" : "Uppdatera"}</button></small></h3>
+      <div class="usage-grid">
+        <div><b>${on.length} av ${listed.length}</b><span>namn är valda</span></div>
+        <div><b>${off.length}</b><span>inte valda än</span></div>
+        <div><b>${on.filter((n) => n.devices.some((x) => x.push)).length}</b><span>valda med notiser på</span></div>
+      </div>
+      <p class="muted" style="margin:10px 0 0;font-size:13px">Du ser vilket namn som är valt på en telefon eller dator, inte vem som har valt det. En familj kan ha flera enheter. Den som valde namn innan adminvyn fanns syns när funktionärssidan öppnats igen.</p>${err}</section>
+      <section class="card info-card"><h3>Inte valda än (${off.length})</h3>${off.length ? `<ul class="adm-off">${off.map((n) => `<li>${esc(n.name)}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">Alla namn i schemat är valda på minst en enhet.</p>`}</section>
+      <section class="card info-card"><h3>Valda (${on.length})</h3>${on.length ? on.map(row).join("") : `<p class="muted" style="margin:0">Ingen har valt något namn än.</p>`}</section>
+      ${old.length ? `<section class="card info-card"><h3>Valda, men finns inte i schemat</h3>${old.map(row).join("")}</section>` : ""}
+      <button type="button" class="btn ghost" id="adm-lock">🔒 Lås adminvyn</button>
+      <details class="funk-admin"><summary>Byt adminlösenord</summary>${admPwForm(false)}</details>`;
+  }
+  function bindAdmin() {
+    if (!onAdmin()) return;
+    if (funk.adm === undefined || (funk.adm && funk.adm.open && !funk.adm.data && !funk.admError)) loadAdmin();
+    const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+    const run = async (fn) => {
+      funk.busy = true; funk.admError = ""; render();
+      try { await fn(); } catch (e) { funk.admError = e.message || "Något gick fel."; }
+      funk.busy = false; admRedraw();
+    };
+    const opened = (x, session) => { setAdmSession(session); funk.adm = { ...x, set: true, open: true }; };
+    on("adm-retry", "click", () => { funk.adm = undefined; funk.admError = ""; render(); });
+    on("adm-refresh", "click", () => { funk.admError = ""; loadAdmin(); render(); });
+    on("adm-lock", "click", () => { admLock(); render(); window.scrollTo(0, 0); });
+    on("adm-login", "submit", (ev) => { ev.preventDefault(); const p = new FormData(ev.target).get("password"), a = funk.adm;
+      run(async () => opened(a, (await funkPushApi("/adm/login", { verifier: await msgVerifier(p, a.salt, a.iter) })).session)); });
+    on("adm-pw", "submit", (ev) => { ev.preventDefault(); const fd = new FormData(ev.target), p = fd.get("p1");
+      run(async () => {
+        if (p !== fd.get("p2")) throw new Error("Lösenorden är inte lika.");
+        const salt = b64url(crypto.getRandomValues(new Uint8Array(16)));
+        opened({ salt, iter: MSG_ITER }, (await funkPushApi("/adm/setup", { code: fd.get("code") || undefined, salt, iter: MSG_ITER, verifier: await msgVerifier(p, salt, MSG_ITER) })).session);
+      }); });
+  }
 
   const pwForm = (code) => `<form data-pw="1" class="funk-form col">
       ${code ? `<input class="select" name="code" placeholder="Engångskod" aria-label="Engångskod" autocomplete="one-time-code" autocapitalize="characters" required>` : ""}
@@ -1579,8 +1662,25 @@
     catch (e) { if (funk.workSig === sig) { funk.workSig = ""; funk.workSync = "err"; } }
     const el = document.getElementById("push-card"); if (el && onWork()) { el.outerHTML = pushCard(); bindPush(); }
   }
+  // Talar om vilka namn som är valda på enheten, även utan notiser (för adminvyn). Högst en gång per dygn eller när
+  // något ändrats, och först en stund efter ett tryck så att flera val blir ett anrop. Id:t är inte statistikens.
+  const WORK_ID = "thhcup.workId", WORK_SENT = "thhcup.workSent";
+  function workPick() {
+    clearTimeout(funk.pickTimer);
+    if (!PUSH || !pushKey() || new URLSearchParams(location.search).has("now")) return;
+    const names = workFavs(), push = pushIsOn(), sig = JSON.stringify([new Date().toISOString().slice(0, 10), names, push]);
+    if (readLS(WORK_SENT) === sig || (!names.length && !readLS(WORK_ID))) return;
+    funk.pickTimer = setTimeout(async () => {
+      if (!pushKey()) return; // utloggad under tiden
+      let id = readLS(WORK_ID); if (!id) writeLS(WORK_ID, id = newId());
+      try { await funkPushApi("/work/pick", { id, names, os: osCode(), push }); if (readLS(WORK_ID) === id) writeLS(WORK_SENT, sig); } catch (e) {} // nytt försök nästa gång sidan ritas
+    }, 1200);
+  }
   function workForget() { // vid utloggning
     writeLS(WORK_FAV, null); writeLS(WORK_CACHE, null);
+    clearTimeout(funk.pickTimer);
+    const id = readLS(WORK_ID); if (id && PUSH && pushKey()) funkPushApi("/work/pick", { id, names: [] }).catch(() => {});
+    writeLS(WORK_ID, null); writeLS(WORK_SENT, null);
     workFollow();
     funk.work = undefined; funk.workAt = 0; funk.workAll = funk.workPick = false; funk.workSig = "";
   }
@@ -1616,6 +1716,7 @@
           ${s.place ? `<small>${esc(s.place)}</small>` : ""}${notes.map((n) => `<small class="work-note">${esc(n)}</small>`).join("")}${favs.length > 1 && who.length ? `<small><b>${listJoin(who.map(esc))}</b></small>` : ""}
           ${s.people.some(isAll) && !all ? `<small>Alla hjälps åt</small>` : ""}${others.length ? `<small>${all ? "" : "Tillsammans med "}${listJoin(others.map((p) => (isWorkFav(p) ? `<b>★ ${esc(p)}</b>` : esc(p))))}</small>` : ""}</div></div>`; }).join("")}`).join("");
   }
+  const WORK_SEEN = `<p class="muted work-seen">Den som ansvarar för cupen kan se vilka namn som är valda.</p>`;
   function funkWorkSection() {
     const w = workData(), favs = workFavs(), names = workNames(), head = `<h3>📋 Arbetsschema</h3>`;
     if (!w) return `<section class="card info-card">${head}<p class="muted" style="margin:0">${funk.workOffline || !PUSH || !pushKey() ? "Schemat kunde inte hämtas just nu. Försök igen om en stund." : "Hämtar schemat…"}</p></section>`;
@@ -1625,12 +1726,14 @@
     const warn = stale ? `<div class="funk-warn">${ICON.target}<span>${stale}</span></div>` : "";
     if (!favs.length || funk.workPick) return `${warn}<section class="card info-card"><h3>📋 Välj spelare</h3>
       <p style="margin:0 0 10px">Tryck på ditt barns namn så visas bara er familjs pass. Har du flera barn i laget kan du välja flera namn.</p>
+      ${WORK_SEEN}
       <input class="select" type="search" id="work-search" placeholder="Sök namn" aria-label="Sök namn" autocomplete="off">
       <div class="work-names">${names.map((n) => `<button type="button" class="work-name${isWorkFav(n) ? " on" : ""}" data-work-fav="${esc(n)}" aria-pressed="${isWorkFav(n)}"><span class="star${isWorkFav(n) ? " on" : ""}">${ICON.star}</span>${esc(n)}</button>`).join("")}</div>
       ${favs.length ? `<button type="button" class="btn work-done" id="work-done">Visa våra pass</button>` : ""}</section>`;
     const mine = myShifts(), lost = favs.filter((f) => !names.some((n) => workKey(n) === workKey(f)));
     return `${warn}<section class="card info-card"><h3>📋 Våra pass <small><button type="button" class="linkbtn" id="work-change">Byt namn</button></small></h3>
       <p class="work-who">★ ${listJoin(favs.map(esc))}</p>
+      ${WORK_SEEN}
       ${lost.length ? `<p class="muted" style="margin:0 0 10px">${listJoin(lost.map(esc))} finns inte i schemat just nu.</p>` : ""}
       ${workList(mine)}${info}</section>
       ${pushCard()}
@@ -1639,7 +1742,8 @@
   }
   function bindWork() {
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
-    if (workFavs().length) { if (pushState.checked) workFollow(); else pushCheck().then(workFollow); } // håller kopplingen färsk
+    if (workFavs().length) { if (pushState.checked) { workFollow(); workPick(); } else pushCheck().then(() => { workFollow(); workPick(); }); } // håller kopplingen färsk
+    else workPick();
     if (!onWork()) return;
     bindPush();
     on("work-change", () => { funk.workPick = true; render(); window.scrollTo(0, 0); });
@@ -1653,7 +1757,7 @@
       writeLS(WORK_FAV, (isWorkFav(n) ? f.filter((x) => workKey(x) !== workKey(n)) : f.concat(n).slice(-6)).filter((x) => workNames().some((m) => workKey(m) === workKey(x))));
       if (!f.length) { funk.workPick = false; render(); window.scrollTo(0, 0); } // första valet: direkt till passen
       else { funk.workPick = true; render(); window.scrollTo(0, y); }
-      workFollow();
+      workFollow(); workPick();
     }));
   }
 
@@ -1810,7 +1914,7 @@
       ${contactGroup("Cupens kontakter", contacts.filter((x) => !x.editable))}
       ${contactGroup("Klubbarnas kontaktpersoner", contacts.filter((x) => x.editable).sort((a, b) => a.role.localeCompare(b.role, "sv")))}
       ${ph ? `<p class="muted" style="margin:12px 0 0;font-size:13px">Mobilnummer finns till ${withPhone} av ${clubContacts} klubbar. De hämtas från kolumnen Mobil i anmälningslistan, annars från svar på utskicket. Syns bara för funktionärer.</p>` : ""}`;
-    if (PUSH && pushKey()) pages.anvandning = () => funkUsageSection();
+    if (PUSH && pushKey()) { pages.anvandning = () => funkUsageSection(); pages.admin = () => funkAdminSection(); }
     if ((D.notes || []).length) pages.anteckningar = () => `<section class="card info-card"><h3>Anteckningar</h3><ul>${D.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></section>`;
 
     const locked = funk.lock && funk.lock.set && !funk.lock.open;
@@ -1831,7 +1935,7 @@
         ["anteckningar", "📝", "Anteckningar", "Bra att veta"]]],
     ];
     app.innerHTML = Object.hasOwn(pages, arg || "") ? `<div class="stack funk">
-      <p class="funk-back"><a class="btn ghost" href="#funk">${ICON.back} Funktionärsmenyn</a></p>
+      <p class="funk-back">${arg === "admin" ? `<a class="btn ghost" href="#funk/anvandning">${ICON.back} Användning</a>` : `<a class="btn ghost" href="#funk">${ICON.back} Funktionärsmenyn</a>`}</p>
       ${pages[arg]()}
     </div>` : `<div class="stack funk">
       <h2 class="section-title">Funktionär <small><button class="linkbtn" id="funk-out">Logga ut</button></small></h2>
@@ -1850,6 +1954,7 @@
     bindFunkMessages();
     bindLunchNotify();
     bindWork();
+    bindAdmin();
   }
 
   // ---------- QR-kod och affisch ----------

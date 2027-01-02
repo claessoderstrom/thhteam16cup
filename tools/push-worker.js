@@ -18,6 +18,10 @@
 // PBKDF2-härlett värde, och av det sparas bara en hash. GitHub-nyckeln ligger krypterad i KV.
 //   GET  /work                                     – (admin) föräldrarnas arbetsschema, läst ur SharePoint-listan Arbetsschema
 //   POST /work/follow { endpoint, names }          – (admin) vilka namn i arbetsschemat en telefon följer
+//   POST /work/pick   { id, names, os, push }      – (admin) vilka namn som är valda på en enhet (för adminvyn)
+//   GET  /adm/status, POST /adm/login, POST /adm/setup – (admin) adminvyns lösenord, samma sätt som meddelandelösenordet
+//   GET  /adm/work                                 – (admin + adminsession) vilka i arbetsschemat som är valda på någon enhet
+// Adminlösenordet är ett eget lösenord: varken admin-nyckeln eller meddelandelösenordet räcker för /adm/work.
 //   GET  /lunch?at=ISO-tid                         – (admin) lunchnotisernas läge (provkörning, skickar inget)
 // Automatiska lunchnotiser: en cron-trigger varje minut läser notify.json (lunchsittningarna, byggs från
 // data.js med tools/build-notify.mjs) och messages.json (tidsjusteringen) från appens adress och skickar
@@ -63,13 +67,14 @@ async function mac(env, text) {
 }
 const same = (a, b) => { if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 const getPw = (env) => env.SUBS.get("msg-pw", "json");
-async function newSession(env, pw) {
-  const head = `${Date.now() + SESSION_H * 36e5}.${pw.v}`;
-  return `${head}.${await mac(env, "session:" + head)}`;
+// kind skiljer sessionerna åt: en session för meddelanden gäller aldrig i adminvyn och tvärtom.
+async function newSession(env, pw, kind = "session", hours = SESSION_H) {
+  const head = `${Date.now() + hours * 36e5}.${pw.v}`;
+  return `${head}.${await mac(env, `${kind}:${head}`)}`;
 }
-async function validSession(env, pw, session) {
+async function validSession(env, pw, session, kind = "session") {
   const [exp, v, sig] = String(session || "").split(".");
-  return !!pw && !!sig && v === pw.v && +exp > Date.now() && same(sig, await mac(env, `session:${exp}.${v}`));
+  return !!pw && !!sig && v === pw.v && +exp > Date.now() && same(sig, await mac(env, `${kind}:${exp}.${v}`));
 }
 const internalKey = (env) => mac(env, "internal"); // serverns egna anrop till /push
 async function sealToken(env, token) {
@@ -533,6 +538,54 @@ async function runWork(env, now) {
   if (hit) await pushAll(env, await createMsg(env, { title: "📋 Ditt arbetsschema har ändrats", body: "Se dina pass i appen.", url: "./#funk/arbete" }, { work: diff }));
 }
 
+// ---------- Adminvyn: vilka följer sitt arbetsschema? ----------
+// KV: "wp:<enhet>" = { names, os, push, first, last }, "adm-pw" = lösenordet (hash), "adm-code" = engångskod (hash).
+// Enhetens id är slumpat och används bara här, så att den anonyma statistiken (/hit) inte kan kopplas till ett namn.
+const ADM = "adm", ADM_H = 12, PICK_TTL = 60 * 60 * 24 * 60;
+async function listKeys(env, prefix) {
+  const out = []; let cursor;
+  do { const l = await env.SUBS.list({ prefix, cursor }); out.push(...l.keys.map((k) => k.name)); cursor = l.list_complete ? null : l.cursor; } while (cursor);
+  return out;
+}
+// Sätter ihop schemats namn med enheterna. follows = namn per telefon med schemanotiser: de används bara för namn som
+// ingen enhet har anmält, annars skulle samma telefon räknas två gånger.
+export function pickReport(shifts, picks, follows) {
+  const by = {}, add = (n, listed) => (by[workKey(n)] = by[workKey(n)] || { name: n, listed, devices: [] });
+  for (const s of shifts) for (const p of s.people) if (workKey(p) !== "alla") add(p, true);
+  for (const { names, ...d } of picks) for (const n of names) add(n, false).devices.push(d);
+  const known = new Set(Object.keys(by).filter((k) => by[k].devices.length));
+  for (const names of follows) for (const n of names) if (!known.has(workKey(n))) add(n, false).devices.push({ push: true });
+  return Object.values(by).sort((a, b) => a.name.localeCompare(b.name, "sv"));
+}
+async function admin(req, env, path, session) {
+  const pw = await env.SUBS.get("adm-pw", "json"), open = await validSession(env, pw, session, ADM);
+  if (req.method === "GET" && path === "/adm/status") return json(req, pw ? { set: true, salt: pw.salt, iter: pw.iter, open } : { set: false });
+  if (req.method === "GET" && path === "/adm/work") {
+    if (!open) return json(req, { error: "Ange lösenordet.", locked: true }, 403);
+    const read = async (prefix) => (await Promise.all((await listKeys(env, prefix)).map((k) => env.SUBS.get(k, "json")))).filter(Boolean);
+    const [work, picks, follows] = await Promise.all([env.SUBS.get("work", "json"), read("wp:"), read("wf:")]);
+    return json(req, { names: pickReport((work && work.shifts) || [], picks, follows), devices: picks.length });
+  }
+  if (req.method === "POST" && (path === "/adm/login" || path === "/adm/setup")) {
+    const b = await req.json(), failKey = "adm-fail:" + await sha(req.headers.get("CF-Connecting-IP") || ""), fails = +(await env.SUBS.get(failKey)) || 0;
+    if (fails >= MAX_FAILS) return json(req, { error: "För många felaktiga försök. Vänta en kvart och försök igen." }, 429);
+    const fail = async (error) => { await env.SUBS.put(failKey, String(fails + 1), { expirationTtl: 900 }); return json(req, { error }, 403); };
+    if (path === "/adm/login") {
+      if (!pw || !same(await sha(String(b.verifier)), pw.hash)) return fail("Fel lösenord.");
+      return json(req, { session: await newSession(env, pw, ADM, ADM_H) });
+    }
+    // Första gången (eller om lösenordet är glömt) krävs en engångskod, annars en giltig adminsession.
+    const code = await env.SUBS.get("adm-code"), byCode = !!code && !!b.code && same(await sha(String(b.code).trim().toUpperCase()), code);
+    if (!byCode && !open) return fail("Fel engångskod.");
+    if (!/^[A-Za-z0-9_-]{40,50}$/.test(b.verifier) || !/^[A-Za-z0-9_-]{20,30}$/.test(b.salt) || !(b.iter >= 100000)) return json(req, { error: "Ogiltigt lösenord." }, 400);
+    const next = { salt: b.salt, iter: +b.iter, hash: await sha(b.verifier), v: b64u(crypto.getRandomValues(new Uint8Array(9))) };
+    await env.SUBS.put("adm-pw", JSON.stringify(next));
+    if (byCode) await env.SUBS.delete("adm-code");
+    return json(req, { session: await newSession(env, next, ADM, ADM_H) });
+  }
+  return json(req, { error: "not found" }, 404);
+}
+
 export default {
   async scheduled(ev, env, ctx) {
     ctx.waitUntil(runLunch(env, new Date(ev.scheduledTime)).catch((e) => console.log("lunch", e && e.message)));
@@ -628,6 +681,17 @@ export default {
         if (names.length) await env.SUBS.put(k, JSON.stringify(names), { expirationTtl: 60 * 60 * 24 * 60 }); else await env.SUBS.delete(k);
         return json(req, { ok: true });
       }
+      // Vilka namn som är valda på en enhet, även utan notiser (tom lista = inga). Går bara att läsa i adminvyn.
+      if (req.method === "POST" && path === "/work/pick") {
+        const b = await req.json(), names = Array.isArray(b.names) ? b.names.filter((n) => typeof n === "string" && n.trim()).slice(0, 6).map((n) => n.slice(0, 80)) : [];
+        if (typeof b.id !== "string" || !/^[a-z0-9]{16,32}$/.test(b.id)) return json(req, { error: "bad id" }, 400);
+        const k = "wp:" + await sha(b.id), day = sthlm(new Date()).date;
+        if (!names.length) { await env.SUBS.delete(k); return json(req, { ok: true }); }
+        const old = await env.SUBS.get(k, "json");
+        await env.SUBS.put(k, JSON.stringify({ names, os: ["i", "a", "d"].includes(b.os) ? b.os : "d", push: !!b.push, first: (old && old.first) || day, last: day }), { expirationTtl: PICK_TTL });
+        return json(req, { ok: true });
+      }
+      if (path.startsWith("/adm/")) return await admin(req, env, path, session);
       if (req.method === "GET" && path === "/usage") {
         const devs = []; let cursor;
         do { const l = await env.SUBS.list({ prefix: "dev:", cursor }); devs.push(...l.keys.map((k) => k.metadata).filter(Boolean)); cursor = l.list_complete ? null : l.cursor; } while (cursor);
