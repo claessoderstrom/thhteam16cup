@@ -64,3 +64,7 @@ SharePoint-listan *Arbetsschema* är källan (`WORK_LIST` i `tools/push-worker.j
 *Arbetsschema* (`#funk/arbete`) för inloggade, och den som valt sitt namn får en notis när de egna passen ändras.
 Listan har en rad per person och pass med kolumnerna *Uppgift, Dag, Start, Slut, Plats, Namn, Anteckning*.
 Namnet är spelarens; *Alla* = gemensamt pass. *Start* kan vara "Hela dagen" och *Slut* "klart". Schemat och namnen får aldrig läggas i repot.
+
+Under *Användning* finns en adminvy (`#funk/admin`) som visar vilka namn i schemat som är valda på någon enhet. Notistjänsten
+lämnar bara ut uppgifterna mot ett eget adminlösenord, skilt från både inloggningen och meddelandelösenordet. Det väljs med en
+engångskod (KV-nyckeln `adm-code`).

@@ -906,6 +906,17 @@ html.tyra-open, html.tyra-open body { overflow: hidden; }
 .usage-day b { text-align: right; }
 .usage-teams { display: flex; flex-wrap: wrap; gap: 6px; }
 .usage-team { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px 4px 4px; font-size: 13.5px; }
+.adm-link { margin: 0; text-align: center; font-size: 14px; }
+.adm-link a { display: inline-block; padding: 12px 16px; color: var(--muted); }
+.adm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; }
+.adm-row + .adm-row { border-top: 1px solid var(--line); }
+.adm-row > div { min-width: 0; overflow-wrap: anywhere; }
+.adm-row small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.adm-tag { flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; color: var(--muted); }
+.adm-tag.on { border-color: var(--gold); color: var(--ink); font-weight: 600; }
+.info-card .adm-off { margin: 0; padding: 0; list-style: none; columns: 2 130px; column-gap: 18px; }
+.info-card .adm-off li { margin: 0; padding: 6px 0; break-inside: avoid; overflow-wrap: anywhere; }
+.work-seen { margin: 0 0 10px; font-size: 12.5px; }
 .usage-team .av { width: 22px; height: 22px; font-size: 9px; padding: 1px; }
 /* sidfot: text i två rader i höjd med loggan */
 .foot { align-items: center; }
